@@ -151,6 +151,15 @@ export function AppointmentForm({
     const closedDays = useMemo(() => new Set(days.filter((d) => !d.is_open).map((d) => d.day)), [days]);
     const closedOrFull = useMemo(() => new Set(days.filter((d) => d.free_slots === 0).map((d) => d.day)), [days]);
     const nextFree = useMemo(() => days.find((d) => d.free_slots > 0)?.day ?? null, [days]);
+    const todayClosedOrFull = useMemo(() => {
+        const entry = days.find((d) => d.day === today);
+        return entry !== undefined && entry.free_slots === 0;
+    }, [days, today]);
+
+    useEffect(() => {
+        if (date || isEmergency || !todayClosedOrFull || !nextFree || nextFree === today) return;
+        setDate(nextFree);
+    }, [date, isEmergency, todayClosedOrFull, nextFree, today]);
 
     const hasSelectableSlot = useMemo(() => slots.some((s) => s.remaining > 0 || isEmergency), [slots, isEmergency]);
 
@@ -851,12 +860,28 @@ export function AppointmentForm({
                                             {errors.date ? (
                                                 <p className="text-xs text-destructive">{errors.date}</p>
                                             ) : (
-                                                <p className="text-xs text-muted-foreground">
-                                                    {t(
-                                                        'Dimanches et jours complets désactivés.',
-                                                        'Sundays and full days are disabled.',
-                                                    )}
-                                                </p>
+                                                <div className="space-y-1 text-xs text-muted-foreground">
+                                                    <p>
+                                                        {t(
+                                                            'Dimanches et jours complets désactivés.',
+                                                            'Sundays and full days are disabled.',
+                                                        )}
+                                                    </p>
+                                                    {todayClosedOrFull ? (
+                                                        <p className="font-medium text-foreground/80">
+                                                            {t(
+                                                                "Plus de créneau aujourd'hui — voici les prochaines disponibilités.",
+                                                                'No more slots today — showing the next available dates.',
+                                                            )}
+                                                            {location?.phone
+                                                                ? ` ${t(
+                                                                      `Urgence immédiate : ${location.phone}.`,
+                                                                      `Immediate emergency: ${location.phone}.`,
+                                                                  )}`
+                                                                : ''}
+                                                        </p>
+                                                    ) : null}
+                                                </div>
                                             )}
                                         </div>
 
@@ -885,11 +910,24 @@ export function AppointmentForm({
                                                 ) : slots.length === 0 ? (
                                                     <div className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">
                                                         <p className="font-medium text-foreground">
-                                                            {t(
-                                                                'Aucun créneau libre à cette date.',
-                                                                'No slot available on this date.',
-                                                            )}
+                                                            {date === today
+                                                                ? t(
+                                                                      "Plus de créneau disponible aujourd'hui (délai minimum de 30 min avant un rendez-vous).",
+                                                                      'No more slots available today (30 min minimum notice before an appointment).',
+                                                                  )
+                                                                : t(
+                                                                      'Aucun créneau libre à cette date.',
+                                                                      'No slot available on this date.',
+                                                                  )}
                                                         </p>
+                                                        {date === today && location?.phone ? (
+                                                            <p className="mt-1.5 text-xs text-muted-foreground">
+                                                                {t(
+                                                                    `Pour une urgence immédiate, appelez le cabinet : ${location.phone}.`,
+                                                                    `For an immediate emergency, call the clinic: ${location.phone}.`,
+                                                                )}
+                                                            </p>
+                                                        ) : null}
                                                         {nextFree ? (
                                                             <Button
                                                                 type="button"

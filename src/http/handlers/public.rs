@@ -271,6 +271,7 @@ pub async fn booking_store(
             has_account: bool,
         },
         TooManyRequests,
+        SlotPast,
         SlotUnavailable,
         SlotFull,
     }
@@ -354,6 +355,8 @@ pub async fn booking_store(
                 BookingOutcome::TooManyRequests
             } else if msg.contains("REPRESENTATION_INDISPONIBLE") {
                 invalid!(representation_id => "Choisissez un cabinet ouvert à la réservation.");
+            } else if msg.contains("CRENEAU_PASSE") {
+                BookingOutcome::SlotPast
             } else if msg.contains("CRENEAU_INDISPONIBLE") {
                 BookingOutcome::SlotUnavailable
             } else if msg.contains("CRENEAU_COMPLET") {
@@ -379,6 +382,9 @@ pub async fn booking_store(
             } else {
                 invalid!(phone => "Trop de demandes envoyées récemment avec ce numéro.");
             }
+        }
+        BookingOutcome::SlotPast => {
+            invalid!(time => "Ce créneau est déjà passé. Choisissez un horaire ultérieur.");
         }
         BookingOutcome::SlotUnavailable => {
             invalid!(time => "Ce créneau n'est pas ouvert sur cette date.");

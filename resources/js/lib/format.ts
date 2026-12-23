@@ -40,6 +40,46 @@ export function todayISO(): string {
     }).format(new Date());
 }
 
+export function nowHHMM(): string {
+    const parts = new Intl.DateTimeFormat('fr-GB', {
+        timeZone: TIMEZONE,
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+    }).formatToParts(new Date());
+    const h = parts.find((p) => p.type === 'hour')?.value ?? '00';
+    const m = parts.find((p) => p.type === 'minute')?.value ?? '00';
+    return `${h === '24' ? '00' : h}:${m}`;
+}
+
+export function isPastSlot(dateISO: string, timeHHMM: string): boolean {
+    if (!dateISO || !/^\d{2}:\d{2}$/.test(timeHHMM)) return false;
+    const today = todayISO();
+    if (dateISO < today) return true;
+    if (dateISO > today) return false;
+    return timeHHMM < nowHHMM();
+}
+
+export function defaultStaffSlot(): { date: string; time: string } {
+    const today = todayISO();
+    const [hStr, mStr] = nowHHMM().split(':');
+    const totalMinutes = Number(hStr ?? 0) * 60 + Number(mStr ?? 0) + 30;
+    const rounded = Math.ceil(totalMinutes / 30) * 30;
+    if (rounded < 8 * 60) {
+        return { date: today, time: '08:00' };
+    }
+    if (rounded <= 17 * 60) {
+        const hh = String(Math.floor(rounded / 60)).padStart(2, '0');
+        const mm = String(rounded % 60).padStart(2, '0');
+        return { date: today, time: `${hh}:${mm}` };
+    }
+    let next = addDaysISO(today, 1);
+    while (new Date(`${next}T12:00:00Z`).getUTCDay() === 0) {
+        next = addDaysISO(next, 1);
+    }
+    return { date: next, time: '08:00' };
+}
+
 export function addDaysISO(iso: string, days: number): string {
     const d = new Date(`${iso}T12:00:00Z`);
     d.setUTCDate(d.getUTCDate() + days);

@@ -8,6 +8,7 @@ import {
     Inbox,
     PawPrint,
     Users,
+    AlertTriangle,
     Calendar,
     CalendarDays,
     CalendarRange,
@@ -22,7 +23,7 @@ import { dayLongLabel, mondayOf, weekRangeLabel, type AgendaAppointment } from '
 import { COMMON_VACCINES } from '@/lib/vaccines';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
-import { addDaysISO, shortTime, todayISO, formatDate } from '@/lib/format';
+import { addDaysISO, defaultStaffSlot, isPastSlot, shortTime, todayISO, formatDate } from '@/lib/format';
 import { statusLabel, APPOINTMENT_STATUSES } from '@/lib/status';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -595,12 +596,16 @@ function NewAppointmentDialog({
     const [newClient, setNewClient] = useState({ full_name: '', phone: '', quartier: '' });
     const [animalId, setAnimalId] = useState<string | null>(null);
     const [newAnimal, setNewAnimal] = useState({ name: '', species: '' });
-    const [form, setForm] = useState({
-        date: todayISO(),
-        time: '09:00',
-        reason: '',
-        is_emergency: false,
+    const [form, setForm] = useState(() => {
+        const next = defaultStaffSlot();
+        return {
+            date: next.date,
+            time: next.time,
+            reason: '',
+            is_emergency: false,
+        };
     });
+    const isSelectedPast = isPastSlot(form.date, form.time);
     const [reasonKind, setReasonKind] = useState<'consultation' | 'vaccin' | 'autre'>('consultation');
     const [vaccineName, setVaccineName] = useState('');
     const [saving, setSaving] = useState(false);
@@ -691,7 +696,8 @@ function NewAppointmentDialog({
                     setAnimalId(null);
                     setNewClient({ full_name: '', phone: '', quartier: '' });
                     setNewAnimal({ name: '', species: '' });
-                    setForm({ date: todayISO(), time: '09:00', reason: '', is_emergency: false });
+                    const next = defaultStaffSlot();
+                    setForm({ date: next.date, time: next.time, reason: '', is_emergency: false });
                     setReasonKind('consultation');
                     setVaccineName('');
                 },
@@ -932,6 +938,20 @@ function NewAppointmentDialog({
                         />
                     </div>
                 </div>
+                {isSelectedPast ? (
+                    <div
+                        role="alert"
+                        className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground"
+                    >
+                        <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span>
+                            {t(
+                                "Ce créneau est déjà passé (heure de Libreville). Vous pouvez tout de même l'enregistrer pour régulariser un passage sans rendez-vous.",
+                                'This slot has already passed (Libreville time). You can still save it to log a walk-in visit.',
+                            )}
+                        </span>
+                    </div>
+                ) : null}
 
                 <div className="grid gap-1.5">
                     <Label className="text-xs">{t('Motif', 'Reason')}</Label>

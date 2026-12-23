@@ -23,17 +23,17 @@ async fn public_pages_and_anonymized_availability_work_without_leaking_pii(
             .missing("clinic.demo_mode");
     }
 
-    // 2026-12-14 (lundi) au 2026-12-20 (dimanche) -> 7 jours, dimanche fermé.
+    // 2027-01-11 (lundi) au 2027-01-17 (dimanche) -> 7 jours, dimanche fermé.
     let res = app
-        .get("/api/availability?from=2026-12-14&to=2026-12-20")
+        .get("/api/availability?from=2027-01-11&to=2027-01-17")
         .await;
     res.assert_ok();
     let days_val = res.json();
     let days = days_val.as_array().expect("days array");
     assert_eq!(days.len(), 7);
-    assert_eq!(days[0]["day"], "2026-12-14");
+    assert_eq!(days[0]["day"], "2027-01-11");
     assert_eq!(days[0]["is_open"], true);
-    assert_eq!(days[6]["day"], "2026-12-20");
+    assert_eq!(days[6]["day"], "2027-01-17");
     assert_eq!(days[6]["is_open"], false);
 
     // Période > 120 jours refusée.
@@ -54,7 +54,7 @@ async fn schedule_exceptions_override_weekly_hours_and_block_closed_dates(
     // Un client ne peut pas gérer les disponibilités.
     app.post("/disponibilites/exceptions")
         .acting_as(&client)
-        .json(json!({ "from": "2026-12-14", "is_closed": true, "reason": "Test" }))
+        .json(json!({ "from": "2027-01-11", "is_closed": true, "reason": "Test" }))
         .await
         .assert_forbidden();
 
@@ -62,7 +62,7 @@ async fn schedule_exceptions_override_weekly_hours_and_block_closed_dates(
     app.post("/disponibilites/exceptions")
         .acting_as(&secretary)
         .json(json!({
-            "from": "2026-12-14",
+            "from": "2027-01-11",
             "is_closed": true,
             "reason": "Journée fériée"
         }))
@@ -70,7 +70,7 @@ async fn schedule_exceptions_override_weekly_hours_and_block_closed_dates(
         .assert_redirect();
 
     let slots_closed_val = app
-        .get("/api/slots?date=2026-12-14")
+        .get("/api/slots?date=2027-01-11")
         .await
         .assert_ok()
         .json();
@@ -85,7 +85,7 @@ async fn schedule_exceptions_override_weekly_hours_and_block_closed_dates(
             "animal_name": "Rex",
             "species": "Chien",
             "reason": "Vaccin",
-            "date": "2026-12-14",
+            "date": "2027-01-11",
             "time": "08:00"
         }))
         .await
@@ -100,7 +100,7 @@ async fn schedule_exceptions_override_weekly_hours_and_block_closed_dates(
     app.post("/disponibilites/exceptions")
         .acting_as(&secretary)
         .json(json!({
-            "from": "2026-12-14",
+            "from": "2027-01-11",
             "is_closed": false,
             "opens_at": "10:00",
             "closes_at": "11:00",
@@ -110,7 +110,7 @@ async fn schedule_exceptions_override_weekly_hours_and_block_closed_dates(
         .assert_redirect();
 
     let slots_custom_val = app
-        .get("/api/slots?date=2026-12-14")
+        .get("/api/slots?date=2027-01-11")
         .await
         .assert_ok()
         .json();
@@ -148,7 +148,7 @@ async fn public_booking_enforces_capacity_emergency_sunday_honeypot_and_phone_qu
             "animal_name": "Milo",
             "species": "Chat",
             "reason": "Fièvre",
-            "date": "2026-12-20",
+            "date": "2027-01-17",
             "time": "09:00"
         }))
         .await
@@ -162,7 +162,7 @@ async fn public_booking_enforces_capacity_emergency_sunday_honeypot_and_phone_qu
             "animal_name": "Bot",
             "species": "Chien",
             "reason": "Test robot",
-            "date": "2026-12-15",
+            "date": "2027-01-12",
             "time": "09:00",
             "website": "https://spam.example"
         }))
@@ -185,7 +185,7 @@ async fn public_booking_enforces_capacity_emergency_sunday_honeypot_and_phone_qu
             "animal_name": "Luna",
             "species": "Chien",
             "reason": "Contrôle",
-            "date": "2026-12-15",
+            "date": "2027-01-12",
             "time": "09:00",
             "website": ""
         })),
@@ -196,7 +196,7 @@ async fn public_booking_enforces_capacity_emergency_sunday_honeypot_and_phone_qu
             "animal_name": "Simba",
             "species": "Chat",
             "reason": "Rappel vaccin",
-            "date": "2026-12-15",
+            "date": "2027-01-12",
             "time": "09:00"
         }))
     );
@@ -208,7 +208,7 @@ async fn public_booking_enforces_capacity_emergency_sunday_honeypot_and_phone_qu
 
     // Vérifier qu'il ne reste plus de places sur 09:00.
     let slots_val = app
-        .get("/api/slots?date=2026-12-15")
+        .get("/api/slots?date=2027-01-12")
         .await
         .assert_ok()
         .json();
@@ -227,7 +227,7 @@ async fn public_booking_enforces_capacity_emergency_sunday_honeypot_and_phone_qu
             "animal_name": "Toto",
             "species": "Chien",
             "reason": "Consultation",
-            "date": "2026-12-15",
+            "date": "2027-01-12",
             "time": "09:00",
             "is_emergency": false
         }))
@@ -248,7 +248,7 @@ async fn public_booking_enforces_capacity_emergency_sunday_honeypot_and_phone_qu
             "animal_name": "Kiki",
             "species": "Chien",
             "reason": "Accident voie publique",
-            "date": "2026-12-15",
+            "date": "2027-01-12",
             "time": "09:00",
             "is_emergency": true
         }))
@@ -264,7 +264,7 @@ async fn public_booking_enforces_capacity_emergency_sunday_honeypot_and_phone_qu
                 "animal_name": "Rocky",
                 "species": "Chien",
                 "reason": "Visite",
-                "date": "2026-12-16",
+                "date": "2027-01-13",
                 "time": slot
             }))
             .await
@@ -277,13 +277,44 @@ async fn public_booking_enforces_capacity_emergency_sunday_honeypot_and_phone_qu
             "animal_name": "Rocky",
             "species": "Chien",
             "reason": "4e demande",
-            "date": "2026-12-16",
+            "date": "2027-01-13",
             "time": "11:30"
         }))
         .await
         .assert_status(429)
         .assert_json_path("code", "TROP_DE_DEMANDES");
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn public_booking_rejects_past_dates_and_returns_no_past_slots(
+    app: Application,
+) -> laravel::Result<()> {
+    let past_slots = app
+        .get("/api/slots?date=2020-01-06")
+        .await
+        .assert_ok()
+        .json();
+    assert!(past_slots.as_array().expect("slots array").is_empty());
+
+    app.post("/rendez-vous")
+        .json(json!({
+            "full_name": "Client Passé",
+            "phone": "+241 07 10 20 399",
+            "animal_name": "Rex",
+            "species": "Chien",
+            "reason": "Vaccin",
+            "date": "2020-01-06",
+            "time": "09:00"
+        }))
+        .await
+        .assert_invalid(&["time"]);
+
+    let count = db::query!("SELECT count(*) FROM public.appointments")
+        .scalar::<i64>()
+        .await?;
+    assert_eq!(count, Some(0));
     Ok(())
 }
 
@@ -399,7 +430,7 @@ async fn client_portal_scopes_data_hides_drafts_and_restricts_cancellation(
             "animal_name": "Bella",
             "species": "Chien",
             "reason": "Consultation annuelle",
-            "date": "2026-12-17",
+            "date": "2027-01-14",
             "time": "10:00"
         }))
         .await

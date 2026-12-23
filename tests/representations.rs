@@ -30,7 +30,7 @@ async fn port_gentil_bookings_and_staff_access_are_separate_from_owendo(app: App
         .json(json!({"assigned":true}))
         .await
         .assert_redirect();
-    app.get(format!("/api/slots?date=2026-12-14&representation_id={branch}"))
+    app.get(format!("/api/slots?date=2027-01-11&representation_id={branch}"))
         .await
         .assert_status(422);
     app.post("/disponibilites/hours")
@@ -48,7 +48,7 @@ async fn port_gentil_bookings_and_staff_access_are_separate_from_owendo(app: App
         .await
         .assert_redirect();
     let mut booking = json!({"full_name":"Client Port-Gentil","phone":"+241 07 10 20 301",
-        "animal_name":"Rex","species":"Chien","reason":"Vaccin","date":"2026-12-14","time":"08:00"});
+        "animal_name":"Rex","species":"Chien","reason":"Vaccin","date":"2027-01-11","time":"08:00"});
     app.post("/rendez-vous")
         .json(booking.clone())
         .await
@@ -90,13 +90,13 @@ async fn port_gentil_bookings_and_staff_access_are_separate_from_owendo(app: App
         .assert_inertia()
         .equals("appointments.0.representation_name", "CIEL Port-Gentil");
     let local = app
-        .get(format!("/api/slots?date=2026-12-14&representation_id={branch}"))
+        .get(format!("/api/slots?date=2027-01-11&representation_id={branch}"))
         .await
         .json();
     assert_eq!(local[0]["remaining"], 0);
     let owendo = representation_owendo();
     let original = app
-        .get(format!("/api/slots?date=2026-12-14&representation_id={owendo}"))
+        .get(format!("/api/slots?date=2027-01-11&representation_id={owendo}"))
         .await
         .json();
     assert!(original[0]["remaining"].as_i64().unwrap() > 0);

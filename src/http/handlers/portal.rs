@@ -347,6 +347,7 @@ pub async fn book_appointment(
 
     enum PortalBookResult {
         Booked { appointment_id: Uuid },
+        SlotPast,
         SlotUnavailable,
         SlotFull,
     }
@@ -398,6 +399,8 @@ pub async fn book_appointment(
             let msg = err.to_string();
             if msg.contains("REPRESENTATION_INDISPONIBLE") {
                 invalid!(representation_id => "Choisissez un cabinet ouvert à la réservation.");
+            } else if msg.contains("CRENEAU_PASSE") {
+                PortalBookResult::SlotPast
             } else if msg.contains("CRENEAU_INDISPONIBLE") {
                 PortalBookResult::SlotUnavailable
             } else if msg.contains("CRENEAU_COMPLET") {
@@ -409,6 +412,9 @@ pub async fn book_appointment(
     };
 
     match outcome {
+        PortalBookResult::SlotPast => {
+            invalid!(time => "Ce créneau est déjà passé. Choisissez un horaire ultérieur.");
+        }
         PortalBookResult::SlotUnavailable => {
             invalid!(time => "Ce créneau n'est pas ouvert sur cette date.");
         }
