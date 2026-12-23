@@ -1,0 +1,118 @@
+:root {
+    --radius: 0.75rem;
+    --ui-font: 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --title-font: 'Outfit', 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+    --panel-radius: 1rem;
+    --control-radius: 0.625rem;
+    --control-height: 2.5rem;
+    --control-padding: 0.875rem;
+    --panel-padding: clamp(1rem, 2vw, 1.5rem);
+    --page-title: clamp(1.75rem, 3.2vw, 2.5rem);
+    --section-title: clamp(1.375rem, 2.5vw, 1.875rem);
+    --hero-title: clamp(2.5rem, 5vw, 4rem);
+
+    --panel-shadow: 0 1px 2px rgba(18, 33, 71, 0.04), 0 6px 20px rgba(27, 51, 133, 0.05);
+    --soft-shadow: 0 1px 2px rgba(18, 33, 71, 0.05);
+    --lift-shadow: 0 10px 28px rgba(27, 51, 133, 0.14);
+
+    --brand-ink: #122059;
+    --on-brand: #ffffff;
+    --brand-gradient: linear-gradient(125deg, #172c75 0%, #122059 100%);
+    --hero-gradient:
+        radial-gradient(circle at 76% 36%, rgba(69, 114, 255, 0.42) 0%, transparent 56%),
+        linear-gradient(135deg, #122059 0%, #1b3385 52%, #2447b8 100%);
+    --banner-gradient: linear-gradient(115deg, #172c75 0%, #2444b0 58%, #2e58ff 100%);
+
+    --tour-scrim: rgba(14, 25, 66, 0.62);
+
+    --background: #f4f7fb;
+    --foreground: #0f2544;
+    --card: #ffffff;
+    --card-foreground: #0f2544;
+    --popover: #ffffff;
+    --popover-foreground: #0f2544;
+
+    --primary: #0b4f8b;
+    --primary-foreground: #ffffff;
+    --navy: #0b3463;
+    --navy-foreground: #f8faff;
+    --teal: #0ea5e9;
+    --teal-foreground: #0b2545;
+
+    --secondary: #eef3fa;
+    --secondary-foreground: #0f2544;
+    --muted: #f1f5f9;
+    --muted-foreground: #5b6b84;
+    --accent: #edf4fc;
+    --accent-foreground: #0b4f8b;
+
+    --destructive: #dc2626;
+    --destructive-foreground: #ffffff;
+    --success: #10b981;
+    --success-foreground: #ffffff;
+    --warning: #f59e0b;
+    --warning-foreground: #1f1600;
+
+    --border: #e2e8f0;
+    --input: #cbd5e1;
+    --ring: #0b4f8b;
+
+    --chart-1: #2e58ff;
+    --chart-2: #0ea5e9;
+    --chart-3: #10b981;
+    --chart-4: #f59e0b;
+    --chart-5: #f43f5e;
+
+    --sidebar: #0b3463;
+    --sidebar-foreground: #f8faff;
+    --sidebar-primary: rgba(255, 255, 255, 0.14);
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: rgba(255, 255, 255, 0.1);
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: rgba(255, 255, 255, 0.12);
+    --sidebar-ring: #7ea6ff;
+}
+
+.dark {
+    --tour-scrim: rgba(7, 13, 36, 0.72);
+    --background: #0d1633;
+    --foreground: #f1f5ff;
+    --card: #14214a;
+    --card-foreground: #f1f5ff;
+    --popover: #14214a;
+    --popover-foreground: #f1f5ff;
+
+    --primary: #4c74ff;
+    --primary-foreground: #ffffff;
+    --navy: #1b2f70;
+    --navy-foreground: #f1f5ff;
+    --teal: #38bdf8;
+    --teal-foreground: #091830;
+
+    --secondary: #1c2c60;
+    --secondary-foreground: #e6edff;
+    --muted: #192754;
+    --muted-foreground: #9fb0d4;
+    --accent: #223573;
+    --accent-foreground: #f1f5ff;
+
+    --destructive: #ef4444;
+    --destructive-foreground: #ffffff;
+    --success: #34d399;
+    --success-foreground: #052e16;
+    --warning: #fbbf24;
+    --warning-foreground: #1f1600;
+
+    --border: rgba(255, 255, 255, 0.12);
+    --input: rgba(255, 255, 255, 0.16);
+    --ring: #4c74ff;
+
+    --sidebar: #111c42;
+    --sidebar-foreground: #f1f5ff;
+    --sidebar-primary: #4c74ff;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: rgba(255, 255, 255, 0.12);
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: rgba(255, 255, 255, 0.1);
+    --sidebar-ring: #4c74ff;
+}

@@ -1,0 +1,20 @@
+services:
+    postgres:
+        image: postgres:17-alpine
+        container_name: ciel-rust-postgres-dev
+        environment:
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-FB61B795F267AC2B34675F49AC334D40A58032EA7CCF9249}
+            POSTGRES_DB: ciel_dev
+        ports:
+            - '127.0.0.1:52830:5432'
+        volumes:
+            - ciel_rust_pg_data:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U postgres -d ciel_dev']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+volumes:
+    ciel_rust_pg_data:
