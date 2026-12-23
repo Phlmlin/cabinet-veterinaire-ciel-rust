@@ -12,13 +12,10 @@ import {
     Boxes,
     Clock,
     FileSignature,
-    MapPin,
 } from 'lucide-react';
 import { AppShell, EmptyState } from '@/components/app/AppShell';
 import { VaccineAlerts } from '@/components/app/VaccineAlerts';
-import { BrandLogo } from '@/components/brand/BrandLogo';
 import { useI18n } from '@/lib/i18n';
-import { useClinic } from '@/lib/clinic';
 import { statusLabel } from '@/lib/status';
 import { pendingReminders, type VaccinationRow } from '@/lib/vaccines';
 import { addDaysISO, formatDate, formatXAF, formatXAFAxis, lastMonthsKeys, monthLabel, shortTime } from '@/lib/format';
@@ -97,14 +94,7 @@ function ChartEmpty({ title, description }: { title: string; description: string
 
 export default function Dashboard() {
     const { t } = useI18n();
-    const clinic = useClinic();
     const { props } = usePage<DashboardProps>();
-    const isAdmin = props.auth?.isAdmin ?? false;
-    const profile = props.auth?.profile;
-    const user = props.auth?.user;
-
-    const displayName = profile?.full_name?.trim() || user?.name?.trim() || user?.email || t('Utilisateur', 'User');
-    const needsProfileName = !profile?.full_name?.trim() || profile.full_name.trim().toLowerCase() === 'administrateur';
 
     const today = props.today;
     const from30 = addDaysISO(today, -29);
@@ -286,100 +276,27 @@ export default function Dashboard() {
             eyebrow={t('Accueil / Agenda', 'Home / Schedule')}
             title={t('Tableau de bord', 'Dashboard')}
             description={t('Vue du jour et tendances du cabinet', "Today's view and clinic trends")}
+            actions={
+                <>
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 font-mono text-xs font-medium text-muted-foreground tabular-nums">
+                        <CalendarDays className="size-3.5 text-primary" />
+                        {formatDate(today)}
+                    </span>
+                    <Button asChild size="sm" variant="outline">
+                        <Link href="/factures">{t('Nouvelle facture', 'New invoice')}</Link>
+                    </Button>
+                    <Button asChild size="sm">
+                        <Link href="/agenda">
+                            {t("Ouvrir l'agenda", 'Open schedule')}
+                            <ArrowUpRight className="size-3.5" />
+                        </Link>
+                    </Button>
+                </>
+            }
         >
             <Head title={t('Tableau de bord — Cabinet Vétérinaire CIEL', 'Dashboard — Cabinet Vétérinaire CIEL')} />
-            <div className="grid gap-4 lg:grid-cols-[1.65fr_1fr]">
-                <div className="surface-banner relative overflow-hidden rounded-[var(--panel-radius)] p-6 text-white shadow-card">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1 font-mono text-xs font-medium text-white tabular-nums backdrop-blur-sm">
-                            <CalendarDays className="size-3.5" />
-                            {formatDate(today)}
-                        </span>
-                        <span className="text-xs font-medium text-white/80">
-                            {isAdmin ? t('Direction clinique', 'Clinic management') : t('Secrétariat', 'Front desk')}
-                        </span>
-                    </div>
 
-                    <h2 className="mt-4 text-xl font-bold tracking-tight text-white sm:text-2xl">
-                        {t('Bonjour,', 'Hello,')} {displayName}
-                    </h2>
-                    {needsProfileName ? (
-                        <Link
-                            href="/compte"
-                            className="mt-1 inline-block text-xs font-medium text-white/80 underline-offset-4 hover:text-white hover:underline"
-                        >
-                            {t('Compléter mon profil', 'Complete my profile')}
-                        </Link>
-                    ) : null}
-                    <p className="mt-1.5 max-w-xl text-sm text-white/85">
-                        {t(
-                            `${props.todayAppointments.length} rendez-vous prévus aujourd'hui, ${pending.length} demande(s) à confirmer et ${emergencies.length} urgence(s) en attente.`,
-                            `${props.todayAppointments.length} appointments scheduled today, ${pending.length} request(s) to confirm and ${emergencies.length} pending emergency(ies).`,
-                        )}
-                    </p>
-
-                    <div className="mt-5 flex flex-wrap items-center gap-3">
-                        <Button asChild size="sm" className="bg-white text-[var(--brand-ink)] hover:bg-white/90">
-                            <Link href="/agenda">
-                                {t("Ouvrir l'agenda", 'Open schedule')}
-                                <ArrowUpRight className="size-3.5" />
-                            </Link>
-                        </Button>
-                        <Button
-                            asChild
-                            size="sm"
-                            variant="outline"
-                            className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-                        >
-                            <Link href="/factures">{t('Nouvelle facture', 'New invoice')}</Link>
-                        </Button>
-                    </div>
-                </div>
-
-                <Card className="flex flex-col justify-between">
-                    <CardHeader className="pb-3">
-                        <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-3">
-                                <BrandLogo size={42} />
-                                <div className="min-w-0">
-                                    <CardTitle className="truncate text-base">{clinic.clinic_name}</CardTitle>
-                                    <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                                        <MapPin className="size-3 shrink-0 text-primary" />
-                                        <span className="truncate">{clinic.clinic_city}</span>
-                                    </p>
-                                </div>
-                            </div>
-                            {isAdmin ? (
-                                <Link href="/parametres" className="text-xs font-medium text-primary hover:underline">
-                                    {t('Gérer', 'Manage')}
-                                </Link>
-                            ) : null}
-                        </div>
-                    </CardHeader>
-                    <CardContent className="grid grid-cols-3 gap-2 border-t border-border pt-4 text-center">
-                        <div>
-                            <p className="text-[11px] text-muted-foreground">{t('Impayés', 'Unpaid')}</p>
-                            <p className="mt-0.5 font-mono text-base font-bold text-foreground tabular-nums">
-                                {unpaidCount}
-                            </p>
-                        </div>
-                        <div className="border-x border-border">
-                            <p className="text-[11px] text-muted-foreground">{t('Stocks bas', 'Low stock')}</p>
-                            <p className="mt-0.5 font-mono text-base font-bold text-foreground tabular-nums">
-                                {m.lowStockCount}
-                            </p>
-                        </div>
-                        <div>
-                            <p className="text-[11px] text-muted-foreground">{t('Contrats', 'Contracts')}</p>
-                            <p className="mt-0.5 font-mono text-base font-bold text-foreground tabular-nums">
-                                {m.openContractsCount}
-                            </p>
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-
-            <div className="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-4" data-tour="dash-kpis">
+            <div className="grid grid-cols-2 gap-4 xl:grid-cols-4" data-tour="dash-kpis">
                 {kpis.slice(0, 4).map((k) => (
                     <Link key={k.to + k.label} href={k.to} className="group block h-full">
                         <Card className="flex h-full flex-col justify-between transition-all duration-150 group-hover:-translate-y-0.5 group-hover:border-primary/40">
