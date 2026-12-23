@@ -22,10 +22,16 @@ pub fn configure() -> ApplicationBuilder {
                 .health("/up");
         })
         .with_middleware(|middleware, _| {
-            middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests))
-                    .append(example_middleware);
-            });
+            middleware
+                .trust_hosts([
+                    "cabinetveterinaireciel.online",
+                    "*.cabinetveterinaireciel.online",
+                    "cabinet-veterinaire-ciel-production-d7gdqd.laravel.cloud",
+                ])
+                .web(|web| {
+                    web.append(inertia::middleware(HandleInertiaRequests))
+                        .append(example_middleware);
+                });
         })
 }
 
