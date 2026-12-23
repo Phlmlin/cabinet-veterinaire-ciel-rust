@@ -493,7 +493,7 @@ pub async fn dashboard(Authenticated(user): Authenticated<User>) -> laravel::Res
     let from_12m = Date::new(from_12m_year, from_12m_month, 1).unwrap_or(from_30);
 
     let today_appointments = db::query!(
-        "SELECT ap.id, ap.scheduled_time::text AS scheduled_time, ap.reason,
+        "SELECT ap.id, ap.client_id, ap.animal_id, ap.scheduled_time::text AS scheduled_time, ap.reason,
                 ap.is_emergency, ap.status::text AS status, ap.source,
                 ap.animal_name AS raw_animal_name, ap.species,
                 COALESCE(c.full_name, ap.contact_name) AS client_name,
@@ -511,11 +511,48 @@ pub async fn dashboard(Authenticated(user): Authenticated<User>) -> laravel::Res
     .map(|r| -> laravel::Result<serde_json::Value> {
         Ok(json!({
             "id": r.try_get::<Uuid>("id")?,
+            "client_id": r.try_get::<Option<Uuid>>("client_id")?,
+            "animal_id": r.try_get::<Option<Uuid>>("animal_id")?,
             "scheduled_time": r.try_get::<String>("scheduled_time")?,
             "reason": r.try_get::<Option<String>>("reason")?,
             "is_emergency": r.try_get::<bool>("is_emergency")?,
             "status": r.try_get::<String>("status")?,
             "source": r.try_get::<String>("source")?,
+            "species": r.try_get::<Option<String>>("species")?,
+            "client_name": r.try_get::<Option<String>>("client_name")?,
+            "client_phone": r.try_get::<Option<String>>("client_phone")?,
+            "animal_name": r.try_get::<Option<String>>("animal_name")?,
+        }))
+    })
+    .collect::<laravel::Result<Vec<_>>>()?;
+
+    let upcoming_appointments = db::query!(
+        "SELECT ap.id, ap.client_id, ap.animal_id, ap.scheduled_date::text AS scheduled_date,
+                ap.scheduled_time::text AS scheduled_time, ap.reason,
+                ap.is_emergency, ap.status::text AS status, ap.species,
+                COALESCE(c.full_name, ap.contact_name) AS client_name,
+                COALESCE(c.phone, ap.contact_phone) AS client_phone,
+                COALESCE(an.name, ap.animal_name) AS animal_name
+         FROM appointments ap
+         LEFT JOIN clients c ON c.id = ap.client_id
+         LEFT JOIN animals an ON an.id = ap.animal_id
+         WHERE ap.scheduled_date > {today} AND ap.status IN ('a_confirmer', 'confirme')
+         ORDER BY ap.scheduled_date ASC, ap.scheduled_time ASC
+         LIMIT 5"
+    )
+    .select()
+    .await?
+    .into_iter()
+    .map(|r| -> laravel::Result<serde_json::Value> {
+        Ok(json!({
+            "id": r.try_get::<Uuid>("id")?,
+            "client_id": r.try_get::<Option<Uuid>>("client_id")?,
+            "animal_id": r.try_get::<Option<Uuid>>("animal_id")?,
+            "scheduled_date": r.try_get::<String>("scheduled_date")?,
+            "scheduled_time": r.try_get::<String>("scheduled_time")?,
+            "reason": r.try_get::<Option<String>>("reason")?,
+            "is_emergency": r.try_get::<bool>("is_emergency")?,
+            "status": r.try_get::<String>("status")?,
             "species": r.try_get::<Option<String>>("species")?,
             "client_name": r.try_get::<Option<String>>("client_name")?,
             "client_phone": r.try_get::<Option<String>>("client_phone")?,
@@ -688,11 +725,51 @@ pub async fn dashboard(Authenticated(user): Authenticated<User>) -> laravel::Res
     .await?
     .unwrap_or(0);
 
+    let is_all_branches = db::query!(
+        "SELECT current_setting('ciel.representation', true) = 'all'"
+    )
+    .scalar::<bool>()
+    .await?
+    .unwrap_or(false);
+
+    let branch_summary = if is_all_branches {
+        db::query!(
+            "SELECT r.id, r.name, r.city,
+                    (SELECT count(*) FROM appointments a WHERE a.representation_id = r.id AND a.scheduled_date = {today})::bigint AS today_count,
+                    (SELECT count(*) FROM appointments a WHERE a.representation_id = r.id AND a.status = 'a_confirmer')::bigint AS pending_count,
+                    (SELECT COALESCE(sum(GREATEST(i.total_xaf - COALESCE((SELECT sum(p.amount_xaf) FROM payments p WHERE p.invoice_id = i.id), 0), 0)), 0)::bigint
+                       FROM invoices i WHERE i.representation_id = r.id AND i.kind = 'facture' AND i.status IN ('emise', 'partiellement_payee')) AS outstanding_xaf,
+                    (SELECT COALESCE(sum(c.amount_in_xaf - c.amount_out_xaf), 0)::bigint
+                       FROM cash_entries c WHERE c.representation_id = r.id AND c.entry_date = {today}) AS cash_today_net
+             FROM public.representations r
+             ORDER BY r.name ASC"
+        )
+        .select()
+        .await?
+        .into_iter()
+        .map(|r| -> laravel::Result<serde_json::Value> {
+            Ok(json!({
+                "id": r.try_get::<Uuid>("id")?,
+                "name": r.try_get::<String>("name")?,
+                "city": r.try_get::<String>("city")?,
+                "today_count": r.try_get::<i64>("today_count")?,
+                "pending_count": r.try_get::<i64>("pending_count")?,
+                "outstanding_xaf": r.try_get::<i64>("outstanding_xaf")?,
+                "cash_today_net": r.try_get::<i64>("cash_today_net")?,
+            }))
+        })
+        .collect::<laravel::Result<Vec<_>>>()?
+    } else {
+        Vec::new()
+    };
+
     Ok(inertia::render(
         "Dashboard",
         props! {
             today => today.to_string(),
             todayAppointments => today_appointments,
+            upcomingAppointments => upcoming_appointments,
+            branchSummary => branch_summary,
             recentAppointments => recent_appointments,
             vaccineReminders => vaccine_reminders,
             recentPayments => recent_payments,
