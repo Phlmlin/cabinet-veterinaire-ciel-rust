@@ -139,24 +139,33 @@ BEGIN
 END $$;
 CREATE FUNCTION public.branch_slots(branch uuid, day date)
 RETURNS TABLE(slot_time time, remaining integer) LANGUAGE plpgsql SECURITY DEFINER
-SET search_path=pg_catalog,public SET ciel.representation='' AS $$
+SET search_path=pg_catalog,public AS $$
+DECLARE prev text := coalesce(current_setting('ciel.representation', true), '');
 BEGIN
     PERFORM set_config('ciel.representation', clinic_scope.booking_location(branch)::text, true);
     RETURN QUERY SELECT * FROM public.get_available_slots(day);
+    PERFORM set_config('ciel.representation', prev, true);
 END $$;
 CREATE FUNCTION public.branch_availability(branch uuid, first_day date, last_day date)
 RETURNS TABLE(day date, is_open boolean, total_slots integer, free_slots integer) LANGUAGE plpgsql SECURITY DEFINER
-SET search_path=pg_catalog,public SET ciel.representation='' AS $$
+SET search_path=pg_catalog,public AS $$
+DECLARE prev text := coalesce(current_setting('ciel.representation', true), '');
 BEGIN
     PERFORM set_config('ciel.representation', clinic_scope.booking_location(branch)::text, true);
     RETURN QUERY SELECT * FROM public.get_availability_range(first_day,last_day);
+    PERFORM set_config('ciel.representation', prev, true);
 END $$;
 CREATE FUNCTION public.book_at_representation(branch uuid, full_name text, phone text, quartier text,
     animal text, species text, reason text, day date, slot time, emergency boolean, email text)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public SET ciel.representation='' AS $$
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE
+    prev text := coalesce(current_setting('ciel.representation', true), '');
+    created uuid;
 BEGIN
     PERFORM set_config('ciel.representation', clinic_scope.booking_location(branch)::text, true);
-    RETURN public.book_public_appointment(full_name,phone,quartier,animal,species,reason,day,slot,emergency,email);
+    created := public.book_public_appointment(full_name,phone,quartier,animal,species,reason,day,slot,emergency,email);
+    PERFORM set_config('ciel.representation', prev, true);
+    RETURN created;
 END $$;
 REVOKE ALL ON FUNCTION public.book_at_representation(uuid,text,text,text,text,text,text,date,time,boolean,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.book_at_representation(uuid,text,text,text,text,text,text,date,time,boolean,text) TO ciel_pages;
