@@ -413,6 +413,8 @@ pub async fn store_payment(
         }
     };
 
+    crate::mail::queue_payment_received_mail(inv_id, amount).await;
+
     if request.wants_json() {
         Ok((StatusCode::CREATED, Json(json!({ "id": payment_id }))).into_response())
     } else {

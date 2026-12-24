@@ -43,6 +43,41 @@ pub struct PortalBookingForm {
     pub is_emergency: bool,
 }
 
+#[laravel::input]
+#[validate(authenticated)]
+pub struct PortalProfileForm {
+    #[validate(required, min_length(2), max_length(120))]
+    pub full_name: String,
+    #[validate(required, GabonPhone)]
+    pub phone: String,
+    #[validate(max_length(120))]
+    pub quartier: Option<String>,
+    #[validate(max_length(160))]
+    pub email: Option<String>,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct PortalAnimalForm {
+    #[validate(required, min_length(1), max_length(80))]
+    pub name: String,
+    #[validate(required, min_length(2), max_length(60))]
+    pub species: String,
+    #[validate(max_length(80))]
+    pub breed: Option<String>,
+    #[validate(max_length(20))]
+    pub sex: Option<String>,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct PortalRescheduleForm {
+    #[validate(required, NonSundayIsoDate)]
+    pub date: String,
+    #[validate(required, HhmmTime)]
+    pub time: String,
+}
+
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
 struct PortalTxSignal(&'static str);
@@ -91,6 +126,7 @@ pub async fn portal(
                 consultations => json!([]),
                 vaccinations => json!([]),
                 prescriptions => json!([]),
+                contractRequests => json!([]),
             },
         ));
     }
@@ -122,9 +158,9 @@ pub async fn portal(
     .collect::<laravel::Result<Vec<_>>>()?;
 
     let appointments = db::query!(
-        "SELECT l.name AS representation_name, ap.id, ap.client_id, ap.animal_id, ap.animal_name, ap.species, ap.reason,
+        "SELECT l.name AS representation_name, ap.representation_id, ap.id, ap.client_id, ap.animal_id, ap.animal_name, ap.species, ap.reason,
                 ap.scheduled_date::text AS scheduled_date, ap.scheduled_time::text AS scheduled_time,
-                ap.is_emergency, ap.status::text AS status, ap.source,
+                ap.is_emergency, ap.status::text AS status, ap.source, ap.cancellation_reason,
                 an.name AS linked_animal_name, an.species AS linked_animal_species
          FROM public.appointments ap
          JOIN public.representations l ON l.id=ap.representation_id
@@ -139,6 +175,7 @@ pub async fn portal(
     .map(|r| -> laravel::Result<serde_json::Value> {
         Ok(json!({
             "id": r.try_get::<Uuid>("id")?,
+            "representation_id": r.try_get::<Uuid>("representation_id")?,
             "client_id": r.try_get::<Option<Uuid>>("client_id")?,
             "animal_id": r.try_get::<Option<Uuid>>("animal_id")?,
             "animal_name": r.try_get::<Option<String>>("animal_name")?,
@@ -150,6 +187,7 @@ pub async fn portal(
             "is_emergency": r.try_get::<bool>("is_emergency")?,
             "status": r.try_get::<String>("status")?,
             "source": r.try_get::<String>("source")?,
+            "cancellation_reason": r.try_get::<Option<String>>("cancellation_reason")?,
             "linked_animal_name": r.try_get::<Option<String>>("linked_animal_name")?,
             "linked_animal_species": r.try_get::<Option<String>>("linked_animal_species")?,
         }))
@@ -293,6 +331,34 @@ pub async fn portal(
         });
     }
 
+    let contract_requests = db::query!(
+        "SELECT cr.id, cr.request_no, cr.contract_type::text AS contract_type,
+                cr.status, cr.quartier, cr.message, cr.created_at::text AS created_at
+         FROM public.contract_requests cr
+         WHERE EXISTS (
+             SELECT 1 FROM public.clients c
+             WHERE c.profile_id = {uid}
+               AND (cr.client_id = c.id
+                    OR (public.norm_phone(cr.phone) <> '' AND public.norm_phone(cr.phone) = public.norm_phone(c.phone)))
+         )
+         ORDER BY cr.created_at DESC"
+    )
+    .select()
+    .await?
+    .into_iter()
+    .map(|r| -> laravel::Result<serde_json::Value> {
+        Ok(json!({
+            "id": r.try_get::<Uuid>("id")?,
+            "request_no": r.try_get::<Option<String>>("request_no")?,
+            "contract_type": r.try_get::<String>("contract_type")?,
+            "status": r.try_get::<String>("status")?,
+            "quartier": r.try_get::<Option<String>>("quartier")?,
+            "message": r.try_get::<Option<String>>("message")?,
+            "created_at": r.try_get::<String>("created_at")?,
+        }))
+    })
+    .collect::<laravel::Result<Vec<_>>>()?;
+
     Ok(inertia::render(
         "Portal",
         props! {
@@ -306,6 +372,7 @@ pub async fn portal(
             consultations => consultations,
             vaccinations => vaccinations,
             prescriptions => prescriptions,
+            contractRequests => contract_requests,
         },
     ))
 }
@@ -422,6 +489,13 @@ pub async fn book_appointment(
             invalid!(time => "Ce créneau est complet.");
         }
         PortalBookResult::Booked { appointment_id } => {
+            crate::mail::queue_staff_appointment_alert(
+                appointment_id,
+                "Nouvelle demande de RDV (portail)",
+                "Un client connecté vient de demander un rendez-vous depuis son espace personnel.",
+            )
+            .await;
+
             if request.wants_json() {
                 Ok((
                     StatusCode::CREATED,
@@ -469,10 +543,216 @@ pub async fn cancel_appointment(
         };
     }
 
+    crate::mail::queue_staff_appointment_alert(
+        appt_id,
+        "Annulation RDV client",
+        "Un client a annulé sa demande de rendez-vous depuis son espace personnel. Le créneau est libéré.",
+    )
+    .await;
+
     if request.wants_json() {
         Ok(Json(json!({ "ok": true })).into_response())
     } else {
         Ok(Redirect::back().with("status", "Demande annulée.").into_response())
+    }
+}
+
+pub async fn update_profile(
+    Authenticated(user): Authenticated<User>,
+    input: ValidRequest<PortalProfileForm>,
+) -> laravel::Result<Response> {
+    user.authorize(UserPolicy::access_portal, ()).await?;
+    let (form, request) = input.into_parts();
+
+    let email = validate_optional_email(form.email.as_deref());
+    if let Some(ref e) = email
+        && !is_plausible_email(e)
+    {
+        invalid!(email => "Adresse e-mail invalide.");
+    }
+
+    let full_name = form.full_name.trim().to_owned();
+    let phone = form.phone.trim().to_owned();
+    let quartier = form
+        .quartier
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
+    let uid = user.id;
+
+    let updated = db::query!(
+        "UPDATE public.clients
+         SET full_name = {full_name},
+             phone = {phone},
+             quartier = {quartier},
+             email = {email}
+         WHERE profile_id = {uid}"
+    )
+    .update()
+    .await?;
+
+    if updated == 0 {
+        invalid!(full_name => "Aucun dossier client rattaché à votre compte.");
+    }
+
+    if request.wants_json() {
+        Ok(Json(json!({ "ok": true })).into_response())
+    } else {
+        Ok(Redirect::back()
+            .with("status", "Coordonnées mises à jour.")
+            .into_response())
+    }
+}
+
+pub async fn store_animal(
+    Authenticated(user): Authenticated<User>,
+    input: ValidRequest<PortalAnimalForm>,
+) -> laravel::Result<Response> {
+    user.authorize(UserPolicy::access_portal, ()).await?;
+    let (form, request) = input.into_parts();
+
+    let uid = user.id;
+    let client_row = db::query!(
+        "SELECT id, representation_id FROM public.clients WHERE profile_id = {uid} ORDER BY created_at ASC LIMIT 1"
+    )
+    .select_one()
+    .await?;
+
+    let Some(r) = client_row else {
+        invalid!(name => "Prenez d'abord un rendez-vous ou contactez le cabinet pour créer votre dossier.");
+    };
+    let client_id: Uuid = r.try_get("id")?;
+    let representation_id: Uuid = r.try_get("representation_id")?;
+
+    let name = form.name.trim().to_owned();
+    let species = form.species.trim().to_owned();
+    let breed = form
+        .breed
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
+    let sex = form
+        .sex
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
+
+    let animal_id = db::query!(
+        "INSERT INTO public.animals (representation_id, client_id, name, species, breed, sex)
+         VALUES ({representation_id}, {client_id}, {name}, {species}, {breed}, {sex})
+         RETURNING id"
+    )
+    .scalar::<Uuid>()
+    .await?
+    .or_abort(500)?;
+
+    if request.wants_json() {
+        Ok((StatusCode::CREATED, Json(json!({ "ok": true, "id": animal_id }))).into_response())
+    } else {
+        Ok(Redirect::back()
+            .with("status", "Animal ajouté à votre dossier.")
+            .into_response())
+    }
+}
+
+pub async fn reschedule_appointment(
+    Authenticated(user): Authenticated<User>,
+    appointment: Appointment,
+    input: ValidRequest<PortalRescheduleForm>,
+) -> laravel::Result<Response> {
+    user.authorize(UserPolicy::access_portal, ()).await?;
+    let (form, request) = input.into_parts();
+
+    let uid = user.id;
+    let appt_id = appointment.id;
+    let owned = db::query!(
+        "SELECT ap.representation_id, ap.status::text AS status, ap.is_emergency
+         FROM public.appointments ap
+         JOIN public.clients c ON c.id = ap.client_id
+         WHERE ap.id = {appt_id} AND c.profile_id = {uid}
+         LIMIT 1"
+    )
+    .select_one()
+    .await?;
+
+    let Some(row) = owned else {
+        return Err(laravel::abort(404));
+    };
+    let status: String = row.try_get("status")?;
+    if status != "a_confirmer" {
+        invalid!(date => "Seule une demande en attente de confirmation peut être reprogrammée en ligne.");
+    }
+    let branch_id: Uuid = row.try_get("representation_id")?;
+    let is_emergency: bool = row.try_get("is_emergency")?;
+
+    let next_date: Date = form.date.trim().parse().map_err(|_| laravel::abort(422))?;
+    let next_time: Time = form.time.trim().parse().map_err(|_| laravel::abort(422))?;
+
+    let check = db::transaction(async |tx| {
+        let past = db::query!(
+            tx,
+            "SELECT ({next_date} + {next_time}) < ((now() AT TIME ZONE 'Africa/Libreville') + interval '30 minutes')"
+        )
+        .scalar::<bool>()
+        .await?
+        .unwrap_or(false);
+        if past {
+            return Err(PortalTxSignal("CRENEAU_PASSE").into());
+        }
+
+        let remaining = db::query!(
+            tx,
+            "SELECT remaining FROM public.branch_slots({branch_id}, {next_date}) WHERE slot_time = {next_time}"
+        )
+        .scalar::<i32>()
+        .await?;
+        let Some(free) = remaining else {
+            return Err(PortalTxSignal("CRENEAU_INDISPONIBLE").into());
+        };
+        if free <= 0 && !is_emergency {
+            return Err(PortalTxSignal("CRENEAU_COMPLET").into());
+        }
+
+        db::query!(
+            tx,
+            "UPDATE public.appointments
+             SET scheduled_date = {next_date}, scheduled_time = {next_time}
+             WHERE id = {appt_id}"
+        )
+        .update()
+        .await?;
+        Ok(())
+    })
+    .await;
+
+    if let Err(err) = check {
+        let msg = err.to_string();
+        if msg.contains("CRENEAU_PASSE") {
+            invalid!(time => "Ce créneau est déjà passé. Choisissez un horaire ultérieur.");
+        } else if msg.contains("CRENEAU_INDISPONIBLE") {
+            invalid!(time => "Ce créneau n'est pas ouvert sur cette date.");
+        } else if msg.contains("CRENEAU_COMPLET") {
+            invalid!(time => "Ce créneau est complet. Choisissez un autre horaire.");
+        }
+        return Err(err);
+    }
+
+    crate::mail::queue_staff_appointment_alert(
+        appt_id,
+        "Demande RDV reprogrammée",
+        "Un client a modifié la date/l'heure souhaitée de sa demande de rendez-vous.",
+    )
+    .await;
+
+    if request.wants_json() {
+        Ok(Json(json!({ "ok": true })).into_response())
+    } else {
+        Ok(Redirect::back()
+            .with("status", "Demande reprogrammée.")
+            .into_response())
     }
 }
 

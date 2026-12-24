@@ -60,7 +60,10 @@ pub fn routes(route: &mut Router) {
 
             route.get("/portail", portal::portal);
             route.post("/portail/appointments", portal::book_appointment);
+            route.patch("/portail/appointments/{appointment}", portal::reschedule_appointment);
             route.post("/portail/appointments/{appointment}/cancel", portal::cancel_appointment);
+            route.patch("/portail/profile", portal::update_profile);
+            route.post("/portail/animals", portal::store_animal);
             route.get("/compte", account::show);
             route.patch("/compte", account::update);
             route.put("/compte/password", account::update_password);

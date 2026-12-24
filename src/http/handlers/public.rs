@@ -397,6 +397,20 @@ pub async fn booking_store(
             link_token,
             has_account,
         } => {
+            crate::mail::queue_staff_appointment_alert(
+                appointment_id,
+                "Nouvelle demande de RDV",
+                "Une nouvelle demande de rendez-vous vient d'être soumise en ligne.",
+            )
+            .await;
+            crate::mail::queue_appointment_status_mail(
+                appointment_id,
+                "Demande de rendez-vous reçue — Cabinet Vétérinaire CIEL",
+                "Votre demande de rendez-vous a bien été enregistrée. Notre équipe vous la confirmera très rapidement.",
+                None,
+            )
+            .await;
+
             if request.wants_json() {
                 Ok((
                     StatusCode::CREATED,

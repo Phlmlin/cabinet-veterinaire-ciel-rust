@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde_json::json;
@@ -9,6 +10,12 @@ pub struct HandleInertiaRequests;
 impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let user: Option<User> = request.user().await?;
+        let mut unseen = json!({
+            "agenda": 0,
+            "contrats": 0,
+            "clients": 0,
+            "vaccins": 0,
+        });
         let auth = match user {
             Some(user) => {
                 let profile = user.clinic_profile().await?;
@@ -22,6 +29,33 @@ impl inertia::Middleware for HandleInertiaRequests {
                     Vec::new()
                 };
                 let current = current_location(request, &locations, is_admin);
+                if is_admin || is_secretary {
+                    let branch_id = current;
+                    let today = laravel::now().in_tz("Africa/Libreville")?.date();
+                    let in_7 = today.checked_add(7.days()).unwrap_or(today);
+                    if let Ok(Some(row)) = db::query!(
+                        "SELECT
+                            (SELECT count(*) FROM public.appointments
+                              WHERE status = 'a_confirmer'
+                                AND ({branch_id}::uuid IS NULL OR representation_id = {branch_id}::uuid))::bigint AS agenda,
+                            (SELECT count(*) FROM public.contract_requests
+                              WHERE status IN ('nouvelle', 'en_cours')
+                                AND ({branch_id}::uuid IS NULL OR representation_id = {branch_id}::uuid))::bigint AS contrats,
+                            (SELECT count(*) FROM public.vaccinations
+                              WHERE next_due IS NOT NULL AND next_due <= {in_7}
+                                AND ({branch_id}::uuid IS NULL OR representation_id = {branch_id}::uuid))::bigint AS vaccins"
+                    )
+                    .select_one()
+                    .await
+                    {
+                        unseen = json!({
+                            "agenda": row.try_get::<i64>("agenda").unwrap_or(0),
+                            "contrats": row.try_get::<i64>("contrats").unwrap_or(0),
+                            "clients": 0,
+                            "vaccins": row.try_get::<i64>("vaccins").unwrap_or(0),
+                        });
+                    }
+                }
                 json!({
                     "locations": locations, "location": current,
                     "user": user,
@@ -57,6 +91,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             auth => auth,
             clinic => clinic,
             bookingLocations => locations,
+            unseen => unseen,
         })
     }
 

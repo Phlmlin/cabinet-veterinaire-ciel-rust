@@ -84,7 +84,7 @@ function AppShellInner({
     const searchParams = new URLSearchParams(searchStr ?? '');
     const currentVue = searchParams.get('vue') ?? undefined;
 
-    const unseen = { agenda: 0, contrats: 0, clients: 0, vaccins: 0 };
+    const unseen = props.unseen ?? { agenda: 0, contrats: 0, clients: 0, vaccins: 0 };
     const badgeFor = (to: string) => {
         if (!isStaff) return 0;
         if (to === '/agenda') return unseen.agenda;

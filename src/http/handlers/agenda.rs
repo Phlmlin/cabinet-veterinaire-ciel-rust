@@ -93,6 +93,8 @@ pub struct UpdateAppointmentForm {
     pub is_emergency: Option<bool>,
     #[validate(max_length(1000))]
     pub notes: Option<String>,
+    #[validate(max_length(500))]
+    pub cancellation_reason: Option<String>,
 }
 
 #[laravel::input]
@@ -122,7 +124,7 @@ pub async fn index(
                 ap.quartier, ap.animal_name, ap.species, ap.reason,
                 ap.scheduled_date::text AS scheduled_date, ap.scheduled_time::text AS scheduled_time,
                 ap.is_emergency, ap.status::text AS status, ap.assigned_to, ap.source,
-                ap.notes, ap.created_at::text AS created_at,
+                ap.notes, ap.cancellation_reason, ap.created_at::text AS created_at,
                 c.full_name AS client_full_name, c.phone AS client_phone, c.created_at::text AS client_created_at,
                 an.name AS linked_animal_name, an.species AS linked_animal_species,
                 pr.full_name AS assignee_name
@@ -154,6 +156,7 @@ pub async fn index(
             "assigned_to": r.try_get::<Option<Uuid>>("assigned_to")?,
             "source": r.try_get::<String>("source")?,
             "notes": r.try_get::<Option<String>>("notes")?,
+            "cancellation_reason": r.try_get::<Option<String>>("cancellation_reason")?,
             "created_at": r.try_get::<String>("created_at")?,
             "client_full_name": r.try_get::<Option<String>>("client_full_name")?,
             "client_phone": r.try_get::<Option<String>>("client_phone")?,
@@ -307,7 +310,11 @@ pub async fn update(
         let eligible = db::query!("SELECT EXISTS(SELECT 1 FROM profiles p JOIN public.user_roles r ON r.user_id=p.id WHERE p.id={id} AND p.is_active AND r.role IN ('admin','secretaire'))").scalar::<bool>().await?;
         if eligible != Some(true) { invalid!(assigned_to => "Choisissez un membre de ce cabinet."); }
     }
-    let next_status = appointment_status_str(form.status.unwrap_or(appointment.status));
+    let prev_status = appointment_status_str(appointment.status);
+    let prev_date = appointment.scheduled_date;
+    let prev_time = appointment.scheduled_time;
+    let next_status_enum = form.status.unwrap_or(appointment.status);
+    let next_status = appointment_status_str(next_status_enum);
     let next_assigned_to = if form.clear_assignee {
         None
     } else {
@@ -330,6 +337,14 @@ pub async fn update(
         .notes
         .map(|s| s.trim().to_owned())
         .or(appointment.notes);
+    let next_cancel_reason = if next_status_enum == AppointmentStatus::Annule {
+        form.cancellation_reason
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty())
+            .or(appointment.cancellation_reason)
+    } else {
+        None
+    };
 
     db::query!(
         "UPDATE appointments
@@ -339,11 +354,40 @@ pub async fn update(
              scheduled_time = {next_time},
              reason = {next_reason},
              is_emergency = {next_emergency},
-             notes = {next_notes}
+             notes = {next_notes},
+             cancellation_reason = {next_cancel_reason}
          WHERE id = {appt_id}"
     )
     .update()
     .await?;
+
+    if prev_status != next_status {
+        if next_status_enum == AppointmentStatus::Confirme {
+            crate::mail::queue_appointment_status_mail(
+                appt_id,
+                "Rendez-vous confirmé — Cabinet Vétérinaire CIEL",
+                "Votre rendez-vous est confirmé. Nous vous attendons au cabinet à l'horaire indiqué ci-dessous.",
+                None,
+            )
+            .await;
+        } else if next_status_enum == AppointmentStatus::Annule {
+            crate::mail::queue_appointment_status_mail(
+                appt_id,
+                "Rendez-vous annulé — Cabinet Vétérinaire CIEL",
+                "Votre rendez-vous a été annulé par le cabinet. N'hésitez pas à nous appeler ou à reprendre rendez-vous en ligne.",
+                next_cancel_reason.clone(),
+            )
+            .await;
+        }
+    } else if prev_date != next_date || prev_time != next_time {
+        crate::mail::queue_appointment_status_mail(
+            appt_id,
+            "Rendez-vous déplacé — Cabinet Vétérinaire CIEL",
+            "L'horaire de votre rendez-vous a été modifié. Voici votre nouveau créneau :",
+            None,
+        )
+        .await;
+    }
 
     if request.wants_json() {
         Ok(Json(json!({ "ok": true })).into_response())

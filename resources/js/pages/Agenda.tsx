@@ -33,6 +33,14 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { FormDrawer, FormDrawerSection, FormSegmentedTabs } from '@/components/app/FormDrawer';
 import type { OpeningHour, ScheduleException, SharedPageProps } from '@/types';
 
@@ -54,6 +62,7 @@ type RawAppointment = {
     assigned_to: string | null;
     source: string;
     notes: string | null;
+    cancellation_reason?: string | null;
     created_at: string;
     client_full_name: string | null;
     client_phone: string | null;
@@ -168,7 +177,16 @@ export default function AgendaPage() {
 
     const siteRequests = appointments.filter((a) => a.source === 'site' && a.status === 'a_confirmer');
 
+    const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
+    const [cancelReason, setCancelReason] = useState('');
+    const [cancelling, setCancelling] = useState(false);
+
     const updateStatus = (id: string, next: string) => {
+        if (next === 'annule') {
+            setCancelReason('');
+            setCancelTargetId(id);
+            return;
+        }
         router.patch(
             `/agenda/${id}`,
             { status: next },
@@ -176,6 +194,25 @@ export default function AgendaPage() {
                 preserveScroll: true,
                 onError: (errs) =>
                     toast.error(Object.values(errs)[0] || t('Mise à jour impossible.', 'Update failed.')),
+            },
+        );
+    };
+
+    const submitCancel = () => {
+        if (!cancelTargetId) return;
+        setCancelling(true);
+        router.patch(
+            `/agenda/${cancelTargetId}`,
+            { status: 'annule', cancellation_reason: cancelReason.trim() || null },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setCancelTargetId(null);
+                    setCancelReason('');
+                },
+                onError: (errs) =>
+                    toast.error(Object.values(errs)[0] || t('Annulation impossible.', 'Cancellation failed.')),
+                onFinish: () => setCancelling(false),
             },
         );
     };
@@ -453,6 +490,11 @@ export default function AgendaPage() {
                                                 {a.representation_name} · {a.client_full_name ?? a.contact_name ?? '—'}{' '}
                                                 · {a.client_phone ?? a.contact_phone ?? '—'} · {a.reason ?? ''}
                                             </p>
+                                            {a.status === 'annule' && a.cancellation_reason ? (
+                                                <p className="mt-0.5 text-xs text-destructive/90">
+                                                    {t('Motif :', 'Reason:')} {a.cancellation_reason}
+                                                </p>
+                                            ) : null}
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
                                             <Select
@@ -493,6 +535,42 @@ export default function AgendaPage() {
                     </CardContent>
                 </Card>
             )}
+
+            <Dialog open={cancelTargetId !== null} onOpenChange={(o) => !o && setCancelTargetId(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{t('Annuler le rendez-vous', 'Cancel appointment')}</DialogTitle>
+                        <DialogDescription>
+                            {t(
+                                "Indiquez un motif facultatif : il sera visible dans l'espace client et inclus dans l'e-mail envoyé.",
+                                'Optional reason: it will appear in the client portal and confirmation email.',
+                            )}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-1.5 py-2">
+                        <Label htmlFor="agenda-cancel-reason">{t("Motif d'annulation", 'Cancellation reason')}</Label>
+                        <Textarea
+                            id="agenda-cancel-reason"
+                            rows={3}
+                            maxLength={500}
+                            value={cancelReason}
+                            onChange={(e) => setCancelReason(e.target.value)}
+                            placeholder={t(
+                                'Ex. Vétérinaire absent, merci de reprendre rendez-vous demain.',
+                                'e.g. Veterinarian unavailable, please rebook tomorrow.',
+                            )}
+                        />
+                    </div>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setCancelTargetId(null)}>
+                            {t('Retour', 'Back')}
+                        </Button>
+                        <Button type="button" variant="destructive" disabled={cancelling} onClick={submitCancel}>
+                            {cancelling ? t('Annulation...', 'Cancelling...') : t("Confirmer l'annulation", 'Confirm')}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </AppShell>
     );
 }

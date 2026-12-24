@@ -40,6 +40,7 @@ pub struct Appointment {
     #[default]
     pub source: String,
     pub notes: Option<String>,
+    pub cancellation_reason: Option<String>,
     #[default]
     pub created_at: Timestamp,
 

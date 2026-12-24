@@ -53,6 +53,12 @@ export type SharedPageProps = {
     auth: SharedAuth;
     bookingLocations: Representation[];
     clinic: ClinicInfo;
+    unseen?: {
+        agenda: number;
+        contrats: number;
+        clients: number;
+        vaccins: number;
+    };
     errors?: Record<string, string>;
 };
 

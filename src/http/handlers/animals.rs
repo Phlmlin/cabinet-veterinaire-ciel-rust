@@ -614,6 +614,10 @@ pub async fn store_prescription(
     })
     .await?;
 
+    if validated {
+        crate::mail::queue_prescription_validated_mail(prescription_id).await;
+    }
+
     if request.wants_json() {
         Ok((StatusCode::CREATED, Json(json!({ "id": prescription_id }))).into_response())
     } else {
@@ -634,6 +638,10 @@ pub async fn validate_prescription(
     db::query!("UPDATE prescriptions SET validated = true WHERE id = {pid}")
         .update()
         .await?;
+
+    if !prescription.validated {
+        crate::mail::queue_prescription_validated_mail(pid).await;
+    }
 
     if request.wants_json() {
         Ok(Json(json!({ "ok": true })).into_response())

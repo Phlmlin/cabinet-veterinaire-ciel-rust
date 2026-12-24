@@ -6,10 +6,13 @@ import {
     CalendarCheck,
     CalendarDays,
     CalendarPlus,
+    FileSignature,
     FileText,
     MapPin,
     PawPrint,
+    Pencil,
     Phone,
+    Plus,
     ReceiptText,
     RefreshCw,
     Siren,
@@ -23,6 +26,7 @@ import { BrandLogo } from '@/components/brand/BrandLogo';
 import { AppointmentForm } from '@/components/site/AppointmentForm';
 import { useClinic } from '@/lib/clinic';
 import { useI18n } from '@/lib/i18n';
+import { fetchSlots, slotHHMM, type Slot } from '@/lib/availability';
 import { formatDate, formatXAF, shortTime, todayISO } from '@/lib/format';
 import { statusLabel } from '@/lib/status';
 import { diffDaysISO } from '@/lib/vaccines';
@@ -30,6 +34,16 @@ import { consumePendingClientLink, savePendingClientLink } from '@/lib/pending-l
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import type { SharedPageProps } from '@/types';
 
@@ -53,14 +67,25 @@ type PortalProps = SharedPageProps & {
     }>;
     appointments: Array<{
         id: string;
+        representation_id: string;
         scheduled_date: string;
         scheduled_time: string;
         representation_name: string;
         status: string;
         is_emergency: boolean;
         reason: string | null;
+        cancellation_reason?: string | null;
         animal_name: string | null;
         linked_animal_name: string | null;
+    }>;
+    contractRequests?: Array<{
+        id: string;
+        request_no: string | null;
+        contract_type: string;
+        status: string;
+        quartier: string | null;
+        message: string | null;
+        created_at: string;
     }>;
     invoices: Array<{
         id: string;
@@ -109,6 +134,105 @@ export default function ClientPortal() {
     const today = todayISO();
     const [refreshing, setRefreshing] = useState(false);
     const [cancellingId, setCancellingId] = useState<string | null>(null);
+    const [profileOpen, setProfileOpen] = useState(false);
+    const [profileForm, setProfileForm] = useState({
+        full_name: props.primaryClient?.full_name ?? '',
+        phone: props.primaryClient?.phone ?? '',
+        quartier: props.primaryClient?.quartier ?? '',
+        email: props.primaryClient?.email ?? user?.email ?? '',
+    });
+    const [savingProfile, setSavingProfile] = useState(false);
+
+    const [animalOpen, setAnimalOpen] = useState(false);
+    const [animalForm, setAnimalForm] = useState({ name: '', species: '', breed: '', sex: '' });
+    const [savingAnimal, setSavingAnimal] = useState(false);
+
+    const [reschedTarget, setReschedTarget] = useState<PortalProps['appointments'][number] | null>(null);
+    const [reschedDate, setReschedDate] = useState('');
+    const [reschedTime, setReschedTime] = useState('');
+    const [reschedSlots, setReschedSlots] = useState<Slot[]>([]);
+    const [loadingReschedSlots, setLoadingReschedSlots] = useState(false);
+    const [savingResched, setSavingResched] = useState(false);
+
+    useEffect(() => {
+        if (!reschedTarget || !reschedDate) {
+            setReschedSlots([]);
+            return;
+        }
+        let cancelled = false;
+        setLoadingReschedSlots(true);
+        fetchSlots(reschedDate, reschedTarget.representation_id)
+            .then((rows) => {
+                if (!cancelled) setReschedSlots(rows);
+            })
+            .catch(() => {
+                if (!cancelled) setReschedSlots([]);
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingReschedSlots(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [reschedTarget, reschedDate]);
+
+    const openProfileDialog = () => {
+        setProfileForm({
+            full_name: props.primaryClient?.full_name ?? '',
+            phone: props.primaryClient?.phone ?? '',
+            quartier: props.primaryClient?.quartier ?? '',
+            email: props.primaryClient?.email ?? user?.email ?? '',
+        });
+        setProfileOpen(true);
+    };
+
+    const submitProfile = () => {
+        setSavingProfile(true);
+        router.patch('/portail/profile', profileForm, {
+            preserveScroll: true,
+            onSuccess: () => setProfileOpen(false),
+            onError: (errs) => toast.error(Object.values(errs)[0] || t('Mise à jour impossible.', 'Update failed.')),
+            onFinish: () => setSavingProfile(false),
+        });
+    };
+
+    const submitAnimal = () => {
+        setSavingAnimal(true);
+        router.post('/portail/animals', animalForm, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setAnimalOpen(false);
+                setAnimalForm({ name: '', species: '', breed: '', sex: '' });
+            },
+            onError: (errs) => toast.error(Object.values(errs)[0] || t('Ajout impossible.', 'Could not add animal.')),
+            onFinish: () => setSavingAnimal(false),
+        });
+    };
+
+    const openReschedDialog = (appt: PortalProps['appointments'][number]) => {
+        setReschedTarget(appt);
+        setReschedDate(appt.scheduled_date >= today ? appt.scheduled_date : today);
+        setReschedTime('');
+    };
+
+    const submitReschedule = () => {
+        if (!reschedTarget || !reschedDate || !reschedTime) {
+            toast.error(t('Choisissez une date et un créneau.', 'Pick a date and time slot.'));
+            return;
+        }
+        setSavingResched(true);
+        router.patch(
+            `/portail/appointments/${reschedTarget.id}`,
+            { date: reschedDate, time: reschedTime },
+            {
+                preserveScroll: true,
+                onSuccess: () => setReschedTarget(null),
+                onError: (errs) =>
+                    toast.error(Object.values(errs)[0] || t('Reprogrammation impossible.', 'Reschedule failed.')),
+                onFinish: () => setSavingResched(false),
+            },
+        );
+    };
 
     useEffect(() => {
         void consumePendingClientLink().then((claimed) => {
@@ -287,8 +411,23 @@ export default function ClientPortal() {
                                         <span className="font-medium text-foreground">{animalLabel}</span>
                                         {a.reason ? ` · ${a.reason}` : ''}
                                     </p>
+                                    {a.status === 'annule' && a.cancellation_reason ? (
+                                        <p className="rounded-md bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
+                                            {t('Motif du cabinet :', 'Clinic note:')} {a.cancellation_reason}
+                                        </p>
+                                    ) : null}
                                     {a.status === 'a_confirmer' ? (
-                                        <div className="pt-1">
+                                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => openReschedDialog(a)}
+                                                className="h-7 gap-1 px-2.5 text-xs"
+                                            >
+                                                <CalendarDays className="size-3.5" />
+                                                {t('Reprogrammer', 'Reschedule')}
+                                            </Button>
                                             <Button
                                                 type="button"
                                                 size="sm"
@@ -313,11 +452,21 @@ export default function ClientPortal() {
 
     const animalsCard = (
         <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
                 <CardTitle className="flex items-center gap-2 text-base">
                     <PawPrint className="size-4 text-primary" />
                     {t('Mes animaux', 'My animals')}
                 </CardTitle>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 gap-1 text-xs"
+                    onClick={() => setAnimalOpen(true)}
+                >
+                    <Plus className="size-3.5" />
+                    {t('Ajouter', 'Add')}
+                </Button>
             </CardHeader>
             <CardContent>
                 {props.animals.length === 0 ? (
@@ -377,6 +526,37 @@ export default function ClientPortal() {
             </CardContent>
         </Card>
     );
+
+    const contractsCard =
+        (props.contractRequests?.length ?? 0) > 0 ? (
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                        <FileSignature className="size-4 text-primary" />
+                        {t('Mes contrats de suivi', 'My follow-up contracts')}
+                    </CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <ul className="divide-y divide-border text-sm">
+                        {(props.contractRequests ?? []).map((cr) => (
+                            <li key={cr.id} className="space-y-1 py-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="font-medium text-foreground capitalize">
+                                        {cr.contract_type} {cr.request_no ? `· ${cr.request_no}` : ''}
+                                    </span>
+                                    <Badge variant="outline">{statusLabel(cr.status, t)}</Badge>
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    <span className="font-mono tabular-nums">{formatDate(cr.created_at)}</span>
+                                    {cr.quartier ? ` · ${cr.quartier}` : ''}
+                                </p>
+                                {cr.message ? <p className="text-xs text-foreground/85">{cr.message}</p> : null}
+                            </li>
+                        ))}
+                    </ul>
+                </CardContent>
+            </Card>
+        ) : null;
 
     const consultationsCard = (
         <Card>
@@ -650,9 +830,16 @@ export default function ClientPortal() {
                                             </p>
                                         </div>
                                     </div>
-                                    <Link href="/compte" className="text-xs font-medium text-primary hover:underline">
-                                        {t('Mon compte', 'My account')}
-                                    </Link>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={openProfileDialog}
+                                        className="h-7 gap-1 px-2 text-xs text-primary"
+                                    >
+                                        <Pencil className="size-3" />
+                                        {t('Coordonnées', 'Details')}
+                                    </Button>
                                 </div>
                             </CardHeader>
                             <CardContent className="grid grid-cols-3 gap-2 border-t border-border pt-4 text-center">
@@ -770,6 +957,7 @@ export default function ClientPortal() {
                         {invoicesCard}
                         {consultationsCard}
                         {prescriptionsCard}
+                        {contractsCard}
                     </div>
                 ) : (
                     <div className="grid gap-6 lg:grid-cols-2">
@@ -779,9 +967,198 @@ export default function ClientPortal() {
                         {consultationsCard}
                         {prescriptionsCard}
                         {invoicesCard}
+                        {contractsCard}
                     </div>
                 )}
             </div>
+
+            <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{t('Modifier mes coordonnées', 'Update my details')}</DialogTitle>
+                        <DialogDescription>
+                            {t(
+                                'Ces informations sont synchronisées directement avec votre fiche au cabinet.',
+                                'These details sync directly with your clinic record.',
+                            )}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-3 py-2">
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="portal-full-name">{t('Nom complet', 'Full name')}</Label>
+                            <Input
+                                id="portal-full-name"
+                                value={profileForm.full_name}
+                                onChange={(e) => setProfileForm({ ...profileForm, full_name: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="portal-phone">{t('Téléphone', 'Phone')}</Label>
+                            <Input
+                                id="portal-phone"
+                                value={profileForm.phone}
+                                onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                                placeholder="+241 07 71 72 909"
+                            />
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="portal-quartier">{t('Quartier', 'District')}</Label>
+                            <Input
+                                id="portal-quartier"
+                                value={profileForm.quartier}
+                                onChange={(e) => setProfileForm({ ...profileForm, quartier: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="portal-email">{t('E-mail de contact', 'Contact email')}</Label>
+                            <Input
+                                id="portal-email"
+                                type="email"
+                                value={profileForm.email}
+                                onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                            />
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setProfileOpen(false)}>
+                            {t('Annuler', 'Cancel')}
+                        </Button>
+                        <Button type="button" disabled={savingProfile} onClick={submitProfile}>
+                            {savingProfile ? t('Enregistrement...', 'Saving...') : t('Enregistrer', 'Save')}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={animalOpen} onOpenChange={setAnimalOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{t('Ajouter un animal', 'Add an animal')}</DialogTitle>
+                        <DialogDescription>
+                            {t(
+                                'Déclarez votre animal avant votre prochaine visite au cabinet.',
+                                'Register your pet before your next visit to the clinic.',
+                            )}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-3 py-2">
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="portal-animal-name">{t("Nom de l'animal", 'Animal name')}</Label>
+                            <Input
+                                id="portal-animal-name"
+                                value={animalForm.name}
+                                onChange={(e) => setAnimalForm({ ...animalForm, name: e.target.value })}
+                                placeholder={t('Ex. Rocky', 'e.g. Rocky')}
+                            />
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="portal-animal-species">{t('Espèce', 'Species')}</Label>
+                            <Input
+                                id="portal-animal-species"
+                                value={animalForm.species}
+                                onChange={(e) => setAnimalForm({ ...animalForm, species: e.target.value })}
+                                placeholder={t('Ex. Chien, Chat…', 'e.g. Dog, Cat…')}
+                            />
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="portal-animal-breed">
+                                    {t('Race (facultatif)', 'Breed (optional)')}
+                                </Label>
+                                <Input
+                                    id="portal-animal-breed"
+                                    value={animalForm.breed}
+                                    onChange={(e) => setAnimalForm({ ...animalForm, breed: e.target.value })}
+                                />
+                            </div>
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="portal-animal-sex">{t('Sexe (facultatif)', 'Sex (optional)')}</Label>
+                                <Input
+                                    id="portal-animal-sex"
+                                    value={animalForm.sex}
+                                    onChange={(e) => setAnimalForm({ ...animalForm, sex: e.target.value })}
+                                    placeholder={t('Mâle / Femelle', 'Male / Female')}
+                                />
+                            </div>
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setAnimalOpen(false)}>
+                            {t('Annuler', 'Cancel')}
+                        </Button>
+                        <Button type="button" disabled={savingAnimal} onClick={submitAnimal}>
+                            {savingAnimal ? t('Ajout...', 'Adding...') : t('Ajouter', 'Add')}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={reschedTarget !== null} onOpenChange={(o) => !o && setReschedTarget(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{t('Reprogrammer la demande', 'Reschedule request')}</DialogTitle>
+                        <DialogDescription>
+                            {reschedTarget
+                                ? `${reschedTarget.representation_name} — ${reschedTarget.linked_animal_name ?? reschedTarget.animal_name ?? ''}`
+                                : ''}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-3 py-2">
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="portal-resched-date">{t('Nouvelle date', 'New date')}</Label>
+                            <Input
+                                id="portal-resched-date"
+                                type="date"
+                                min={today}
+                                value={reschedDate}
+                                onChange={(e) => {
+                                    setReschedDate(e.target.value);
+                                    setReschedTime('');
+                                }}
+                            />
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label>{t('Créneau disponible', 'Available slot')}</Label>
+                            {loadingReschedSlots ? (
+                                <p className="text-xs text-muted-foreground">{t('Chargement...', 'Loading...')}</p>
+                            ) : reschedSlots.length === 0 ? (
+                                <p className="text-xs text-muted-foreground">
+                                    {t('Aucun créneau libre à cette date.', 'No slots available on this date.')}
+                                </p>
+                            ) : (
+                                <div className="flex flex-wrap gap-2">
+                                    {reschedSlots.map((s) => {
+                                        const hhmm = slotHHMM(s.slot_time);
+                                        const disabled = s.remaining <= 0 && !reschedTarget?.is_emergency;
+                                        const selected = reschedTime === hhmm;
+                                        return (
+                                            <Button
+                                                key={s.slot_time}
+                                                type="button"
+                                                size="sm"
+                                                variant={selected ? 'default' : 'outline'}
+                                                disabled={disabled}
+                                                onClick={() => setReschedTime(hhmm)}
+                                                className="font-mono text-xs tabular-nums"
+                                            >
+                                                {hhmm}
+                                            </Button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setReschedTarget(null)}>
+                            {t('Annuler', 'Cancel')}
+                        </Button>
+                        <Button type="button" disabled={savingResched || !reschedTime} onClick={submitReschedule}>
+                            {savingResched ? t('Mise à jour...', 'Updating...') : t('Confirmer', 'Confirm')}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </AppShell>
     );
 }
