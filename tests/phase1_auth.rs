@@ -7,9 +7,7 @@ use laravel::mail;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn signup_requires_6_digit_email_otp_and_persists_session(
-    app: Application,
-) -> laravel::Result<()> {
+async fn signup_requires_6_digit_email_otp_and_persists_session(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
 
     app.post("/auth/sign-up")
@@ -72,10 +70,7 @@ async fn signup_requires_6_digit_email_otp_and_persists_session(
     verify_res.assert_redirect_to("/portail");
 
     // Signed session cookie keeps the user authenticated.
-    app.get("/portail")
-        .with_cookies_from(&verify_res)
-        .await
-        .assert_ok();
+    app.get("/portail").with_cookies_from(&verify_res).await.assert_ok();
 
     let user = User::first_where(User::email.eq("awa@example.test"))
         .await?
@@ -83,10 +78,7 @@ async fn signup_requires_6_digit_email_otp_and_persists_session(
     assert_eq!(user.clinic_roles().await?, vec![AppRole::Client]);
 
     // Logout terminates the session.
-    let logout_res = app
-        .post("/auth/logout")
-        .with_cookies_from(&verify_res)
-        .await;
+    let logout_res = app.post("/auth/logout").with_cookies_from(&verify_res).await;
     logout_res.assert_redirect_to("/");
 
     app.get("/portail")
@@ -98,9 +90,7 @@ async fn signup_requires_6_digit_email_otp_and_persists_session(
 }
 
 #[laravel::test]
-async fn bootstrap_admin_is_claimed_only_after_email_verification(
-    app: Application,
-) -> laravel::Result<()> {
+async fn bootstrap_admin_is_claimed_only_after_email_verification(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
 
     db::query!(
@@ -150,9 +140,7 @@ async fn bootstrap_admin_is_claimed_only_after_email_verification(
 }
 
 #[laravel::test]
-async fn session_expires_after_lifetime_and_delete_endpoint_clears_session(
-    app: Application,
-) -> laravel::Result<()> {
+async fn session_expires_after_lifetime_and_delete_endpoint_clears_session(app: Application) -> laravel::Result<()> {
     let user = User::factory().clinic_client().create().await?;
 
     let login_res = app
@@ -165,10 +153,7 @@ async fn session_expires_after_lifetime_and_delete_endpoint_clears_session(
         .await;
     login_res.assert_redirect_to("/portail");
 
-    app.get("/portail")
-        .with_cookies_from(&login_res)
-        .await
-        .assert_ok();
+    app.get("/portail").with_cookies_from(&login_res).await.assert_ok();
 
     app.travel(121.minutes());
 
@@ -184,10 +169,7 @@ async fn session_expires_after_lifetime_and_delete_endpoint_clears_session(
             "password": "password"
         }))
         .await;
-    let deleted = app
-        .delete("/auth/session")
-        .with_cookies_from(&relogin)
-        .await;
+    let deleted = app.delete("/auth/session").with_cookies_from(&relogin).await;
     deleted.assert_ok().assert_json(json!({ "ok": true }));
 
     app.get("/portail")
@@ -260,9 +242,7 @@ async fn forgot_and_reset_password_updates_credentials(app: Application) -> lara
 }
 
 #[laravel::test]
-async fn google_oauth_creates_verified_client_and_handles_cancel(
-    app: Application,
-) -> laravel::Result<()> {
+async fn google_oauth_creates_verified_client_and_handles_cancel(app: Application) -> laravel::Result<()> {
     let social = social::fake().with(
         Provider::GOOGLE,
         social::User::fake("google-sub-42")
@@ -276,10 +256,7 @@ async fn google_oauth_creates_verified_client_and_handles_cancel(
     let callback = app.get("/auth/google/callback").await;
     callback.assert_redirect_to("/portail");
 
-    app.get("/portail")
-        .with_cookies_from(&callback)
-        .await
-        .assert_ok();
+    app.get("/portail").with_cookies_from(&callback).await.assert_ok();
 
     app.assert_database_has(
         "users",
@@ -288,17 +265,13 @@ async fn google_oauth_creates_verified_client_and_handles_cancel(
     .await;
 
     let _denied = social::fake().denied(Provider::GOOGLE);
-    app.get("/auth/google/callback")
-        .await
-        .assert_redirect_to("/auth");
+    app.get("/auth/google/callback").await.assert_redirect_to("/auth");
 
     Ok(())
 }
 
 #[laravel::test]
-async fn signed_client_link_claim_covers_all_five_cases(
-    app: Application,
-) -> laravel::Result<()> {
+async fn signed_client_link_claim_covers_all_five_cases(app: Application) -> laravel::Result<()> {
     // 1. New unlinked client record + 1 appointment -> succeeds and links profile_id.
     let user_a = User::factory().clinic_client().create().await?;
     let client_a = Client::factory().create().await?;

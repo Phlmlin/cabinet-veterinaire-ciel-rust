@@ -79,11 +79,7 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
     user.authorize(UserPolicy::manage_settings, ()).await?;
 
     let settings = public_clinic_info().await?;
-    let extra: HashMap<String, Option<String>> = Setting::all()
-        .await?
-        .into_iter()
-        .map(|s| (s.key, s.value))
-        .collect();
+    let extra: HashMap<String, Option<String>> = Setting::all().await?.into_iter().map(|s| (s.key, s.value)).collect();
 
     Ok(inertia::render(
         "Settings",
@@ -158,10 +154,7 @@ pub async fn update(
     }
 }
 
-pub async fn upload_logo(
-    Authenticated(user): Authenticated<User>,
-    request: Request,
-) -> laravel::Result<Response> {
+pub async fn upload_logo(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Response> {
     user.authorize(UserPolicy::manage_settings, ()).await?;
 
     let content_type = request
@@ -196,9 +189,7 @@ pub async fn upload_logo(
     if request.wants_json() {
         Ok(Json(json!({ "ok": true, "clinic_logo_url": data_url })).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Logo enregistré.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Logo enregistré.").into_response())
     }
 }
 
@@ -214,9 +205,7 @@ pub async fn reset_demo(
         db::query!(tx, "SELECT set_config('app.user_id', {actor_id}, true)")
             .select_one()
             .await?;
-        db::query!(tx, "SELECT public.purge_demo_data()")
-            .select_one()
-            .await?;
+        db::query!(tx, "SELECT public.purge_demo_data()").select_one().await?;
         Ok(())
     })
     .await?;
@@ -253,10 +242,7 @@ pub async fn reset_all(
             .unwrap_or(json!({}));
 
         if let Some(paths) = summary.get("file_paths").and_then(|v| v.as_array()) {
-            let paths: Vec<String> = paths
-                .iter()
-                .filter_map(|p| p.as_str().map(str::to_owned))
-                .collect();
+            let paths: Vec<String> = paths.iter().filter_map(|p| p.as_str().map(str::to_owned)).collect();
             if !paths.is_empty() {
                 db::query!(
                     tx,

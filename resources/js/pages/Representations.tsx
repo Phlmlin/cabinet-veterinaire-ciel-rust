@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
+import { toast } from 'sonner';
 import { AppShell } from '@/components/app/AppShell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -80,6 +82,7 @@ function BranchForm({ location }: { location?: Representation }) {
 
 export default function Representations({ locations, members }: { locations: Representation[]; members: Member[] }) {
     const { t } = useI18n();
+    const [busyKey, setBusyKey] = useState<string | null>(null);
     return (
         <AppShell
             eyebrow={t('Administration', 'Administration')}
@@ -123,6 +126,7 @@ export default function Representations({ locations, members }: { locations: Rep
                             ) : (
                                 <div className="flex flex-wrap gap-2.5">
                                     {members.map((member) => {
+                                        const key = `${location.id}:${member.id}`;
                                         const checkboxId = `assign-${location.id}-${member.id}`;
                                         const assigned = member.locations.includes(location.id);
                                         return (
@@ -134,13 +138,25 @@ export default function Representations({ locations, members }: { locations: Rep
                                                 <Checkbox
                                                     id={checkboxId}
                                                     checked={assigned}
-                                                    onCheckedChange={(checked) =>
+                                                    disabled={busyKey === key}
+                                                    onCheckedChange={(checked) => {
+                                                        setBusyKey(key);
                                                         router.put(
                                                             `/representations/${location.id}/personnel/${member.id}`,
                                                             { assigned: checked === true },
-                                                            { preserveScroll: true },
-                                                        )
-                                                    }
+                                                            {
+                                                                preserveScroll: true,
+                                                                onError: () =>
+                                                                    toast.error(
+                                                                        t(
+                                                                            'Affectation impossible.',
+                                                                            'Assignment failed.',
+                                                                        ),
+                                                                    ),
+                                                                onFinish: () => setBusyKey(null),
+                                                            },
+                                                        );
+                                                    }}
                                                 />
                                                 {member.name}
                                             </Label>

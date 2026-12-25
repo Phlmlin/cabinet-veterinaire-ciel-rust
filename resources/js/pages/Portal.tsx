@@ -287,7 +287,7 @@ export default function ClientPortal() {
 
     const initialClient = {
         fullName: props.primaryClient?.full_name?.trim() || profile?.full_name?.trim() || '',
-        phone: props.primaryClient?.phone?.trim() || '',
+        phone: props.primaryClient?.phone?.trim() || profile?.phone?.trim() || '',
         email: props.primaryClient?.email?.trim() || user?.email || '',
         quartier: props.primaryClient?.quartier?.trim() || '',
     };

@@ -146,9 +146,12 @@ export default function Team({ members, locations }: TeamProps) {
                                                         {!locations.some((l) =>
                                                             m.representation_ids.includes(l.id),
                                                         ) && (
-                                                            <span className="text-xs text-muted-foreground">
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                                                            >
                                                                 {t('Aucun cabinet', 'No branch')}
-                                                            </span>
+                                                            </Badge>
                                                         )}
                                                     </div>
                                                 )}
@@ -218,6 +221,12 @@ function NewMemberDialog({ locations }: { locations: Representation[] }) {
 
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
+        if (form.role === 'secretaire' && locations.length > 0 && form.representation_ids.length === 0) {
+            toast.error(
+                t('Affectez au moins un cabinet à cette secrétaire.', 'Assign at least one branch to this secretary.'),
+            );
+            return;
+        }
         setSaving(true);
         router.post(
             '/equipe',
@@ -324,7 +333,7 @@ function NewMemberDialog({ locations }: { locations: Representation[] }) {
                 </div>
                 {form.role === 'secretaire' && locations.length > 0 && (
                     <div className="grid gap-2">
-                        <Label className="text-xs">{t('Cabinets affectés', 'Assigned branches')}</Label>
+                        <Label className="text-xs">{t('Cabinets affectés *', 'Assigned branches *')}</Label>
                         <div className="grid gap-2 sm:grid-cols-2">
                             {locations.map((loc) => {
                                 const id = `new-member-loc-${loc.id}`;

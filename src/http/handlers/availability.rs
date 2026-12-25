@@ -78,12 +78,7 @@ pub struct DeleteExceptionsBody {
     pub ids: Vec<Uuid>,
 }
 
-async fn ensure_no_overlap(
-    weekday: i16,
-    opens: Time,
-    closes: Time,
-    exclude_id: Option<Uuid>,
-) -> laravel::Result<()> {
+async fn ensure_no_overlap(weekday: i16, opens: Time, closes: Time, exclude_id: Option<Uuid>) -> laravel::Result<()> {
     if closes <= opens {
         invalid!(closes_at => "L'heure de fermeture doit suivre l'ouverture.");
     }
@@ -209,16 +204,11 @@ pub async fn update_hour(
     Ok(Redirect::back().with("status", "Horaires enregistrés."))
 }
 
-pub async fn destroy_hour(
-    Authenticated(user): Authenticated<User>,
-    hour: OpeningHour,
-) -> laravel::Result<Redirect> {
+pub async fn destroy_hour(Authenticated(user): Authenticated<User>, hour: OpeningHour) -> laravel::Result<Redirect> {
     user.authorize(UserPolicy::access_backoffice, ()).await?;
 
     let id = hour.id;
-    db::query!("DELETE FROM opening_hours WHERE id = {id}")
-        .delete()
-        .await?;
+    db::query!("DELETE FROM opening_hours WHERE id = {id}").delete().await?;
 
     Ok(Redirect::back().with("status", "Créneau supprimé."))
 }
@@ -272,11 +262,7 @@ pub async fn copy_day(
         invalid!(targets => "Ce jour n'a aucune plage à copier.");
     }
 
-    let targets: Vec<i16> = form
-        .targets
-        .into_iter()
-        .filter(|&wd| wd != weekday)
-        .collect();
+    let targets: Vec<i16> = form.targets.into_iter().filter(|&wd| wd != weekday).collect();
     if targets.is_empty() {
         return Ok(Redirect::back().with("status", "Horaires copiés."));
     }
@@ -324,10 +310,7 @@ pub async fn store_exception(
         invalid!(to => "La date de fin doit être postérieure ou égale au début.");
     }
 
-    let span = from_date
-        .until(to_date)
-        .map_err(|_| laravel::abort(422))?
-        .get_days();
+    let span = from_date.until(to_date).map_err(|_| laravel::abort(422))?.get_days();
     if span > 60 {
         invalid!(to => "La plage ne peut pas dépasser 60 jours.");
     }
@@ -335,14 +318,8 @@ pub async fn store_exception(
     let (opens_at, closes_at) = if form.is_closed {
         (None, None)
     } else {
-        let opens = form
-            .opens_at
-            .as_deref()
-            .and_then(|s| s.trim().parse::<Time>().ok());
-        let closes = form
-            .closes_at
-            .as_deref()
-            .and_then(|s| s.trim().parse::<Time>().ok());
+        let opens = form.opens_at.as_deref().and_then(|s| s.trim().parse::<Time>().ok());
+        let closes = form.closes_at.as_deref().and_then(|s| s.trim().parse::<Time>().ok());
         match (opens, closes) {
             (Some(o), Some(c)) if c > o => (Some(o), Some(c)),
             (Some(_), Some(_)) => {
@@ -394,14 +371,8 @@ pub async fn update_exception(
     let (opens_at, closes_at) = if form.is_closed {
         (None, None)
     } else {
-        let opens = form
-            .opens_at
-            .as_deref()
-            .and_then(|s| s.trim().parse::<Time>().ok());
-        let closes = form
-            .closes_at
-            .as_deref()
-            .and_then(|s| s.trim().parse::<Time>().ok());
+        let opens = form.opens_at.as_deref().and_then(|s| s.trim().parse::<Time>().ok());
+        let closes = form.closes_at.as_deref().and_then(|s| s.trim().parse::<Time>().ok());
         match (opens, closes) {
             (Some(o), Some(c)) if c > o => (Some(o), Some(c)),
             (Some(_), Some(_)) => {

@@ -128,9 +128,7 @@ async fn seeders_are_idempotent_and_populate_defaults(_app: Application) -> lara
 }
 
 #[laravel::test]
-async fn triggers_enforce_numbering_proforma_payment_and_delete_guards(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn triggers_enforce_numbering_proforma_payment_and_delete_guards(_app: Application) -> laravel::Result<()> {
     let mut client = Client::factory()
         .state(|c, _| c.full_name("Moussa Ndong").phone("+241 07 71 72 909"))
         .create()
@@ -167,12 +165,12 @@ async fn triggers_enforce_numbering_proforma_payment_and_delete_guards(
         amount_xaf: 5000,
     })
     .await;
-    assert!(
-        proforma_payment.is_err(),
-        "proforma invoices must reject payments"
-    );
+    assert!(proforma_payment.is_err(), "proforma invoices must reject payments");
 
-    update!(client { notes: Some("Client prioritaire") }).await?;
+    update!(client {
+        notes: Some("Client prioritaire")
+    })
+    .await?;
     let audit_count = db::query!(
         "SELECT count(*) FROM public.audit_logs
          WHERE table_name = 'clients' AND record_id = {cid}"
@@ -194,9 +192,7 @@ async fn triggers_enforce_numbering_proforma_payment_and_delete_guards(
 }
 
 #[laravel::test]
-async fn last_active_admin_cannot_be_removed_or_deactivated(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn last_active_admin_cannot_be_removed_or_deactivated(_app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
     let admin_id = admin.id;
 

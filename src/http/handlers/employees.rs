@@ -7,9 +7,7 @@ use laravel::validation::{ValidRequest, invalid};
 use serde_json::json;
 
 use crate::http::handlers::clients::MotivatedDeleteForm;
-use crate::models::{
-    Employee, EmployeeContract, EmployeePolicy, EmployeeStatus, EmploymentContractType, User,
-};
+use crate::models::{Employee, EmployeeContract, EmployeePolicy, EmployeeStatus, EmploymentContractType, User};
 use crate::rules::{GabonPhone, IsoDate};
 
 #[laravel::input]
@@ -76,11 +74,7 @@ fn contract_type_str(ct: EmploymentContractType) -> &'static str {
     }
 }
 
-fn contract_metrics(
-    today: Date,
-    start_date: Date,
-    end_date: Option<Date>,
-) -> (Option<i64>, bool, bool) {
+fn contract_metrics(today: Date, start_date: Date, end_date: Option<Date>) -> (Option<i64>, bool, bool) {
     let _ = start_date;
     let Some(end) = end_date else {
         return (None, false, false);
@@ -91,10 +85,7 @@ fn contract_metrics(
     (Some(days), is_expiring_soon, is_expired)
 }
 
-fn select_current_contract(
-    contracts: &[serde_json::Value],
-    today_iso: &str,
-) -> Option<serde_json::Value> {
+fn select_current_contract(contracts: &[serde_json::Value], today_iso: &str) -> Option<serde_json::Value> {
     if contracts.is_empty() {
         return None;
     }
@@ -150,8 +141,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         let emp_id: Uuid = c.try_get("employee_id")?;
         let start_date: Date = c.try_get("start_date")?;
         let end_date: Option<Date> = c.try_get("end_date")?;
-        let (days_until, is_expiring_soon, is_expired) =
-            contract_metrics(today, start_date, end_date);
+        let (days_until, is_expiring_soon, is_expired) = contract_metrics(today, start_date, end_date);
         contracts_by_emp.entry(emp_id).or_default().push(json!({
             "id": c.try_get::<Uuid>("id")?,
             "employee_id": emp_id,
@@ -197,10 +187,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     Ok(inertia::render("Employees/Index", props! { employees }))
 }
 
-pub async fn show(
-    Authenticated(user): Authenticated<User>,
-    employee: Employee,
-) -> laravel::Result<Page> {
+pub async fn show(Authenticated(user): Authenticated<User>, employee: Employee) -> laravel::Result<Page> {
     user.authorize(EmployeePolicy::view_any, ()).await?;
 
     let today = laravel::now().in_tz("Africa/Libreville")?.date();
@@ -220,8 +207,7 @@ pub async fn show(
     .map(|c| -> laravel::Result<serde_json::Value> {
         let start_date: Date = c.try_get("start_date")?;
         let end_date: Option<Date> = c.try_get("end_date")?;
-        let (days_until, is_expiring_soon, is_expired) =
-            contract_metrics(today, start_date, end_date);
+        let (days_until, is_expiring_soon, is_expired) = contract_metrics(today, start_date, end_date);
         Ok(json!({
             "id": c.try_get::<Uuid>("id")?,
             "employee_id": c.try_get::<Uuid>("employee_id")?,
@@ -319,11 +305,7 @@ pub async fn store(
     let matricule: Option<String> = row.try_get("matricule")?;
 
     if request.wants_json() {
-        Ok((
-            StatusCode::CREATED,
-            Json(json!({ "id": id, "matricule": matricule })),
-        )
-            .into_response())
+        Ok((StatusCode::CREATED, Json(json!({ "id": id, "matricule": matricule }))).into_response())
     } else {
         Ok(Redirect::to(format!("/employes/{id}"))
             .with("status", "Employé créé.")
@@ -457,11 +439,7 @@ pub async fn store_contract(
     user.authorize(EmployeePolicy::manage_contracts, ()).await?;
     let (form, request) = input.into_parts();
 
-    let start_date: Date = form
-        .start_date
-        .trim()
-        .parse()
-        .map_err(|_| laravel::abort(422))?;
+    let start_date: Date = form.start_date.trim().parse().map_err(|_| laravel::abort(422))?;
     let end_date: Option<Date> = match clean_opt(form.end_date) {
         Some(d) => Some(d.parse().map_err(|_| laravel::abort(422))?),
         None => None,
@@ -496,9 +474,7 @@ pub async fn store_contract(
     if request.wants_json() {
         Ok((StatusCode::CREATED, Json(json!({ "id": id }))).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Contrat ajouté.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Contrat ajouté.").into_response())
     }
 }
 
@@ -514,11 +490,7 @@ pub async fn update_contract(
     }
     let (form, request) = input.into_parts();
 
-    let start_date: Date = form
-        .start_date
-        .trim()
-        .parse()
-        .map_err(|_| laravel::abort(422))?;
+    let start_date: Date = form.start_date.trim().parse().map_err(|_| laravel::abort(422))?;
     let end_date: Option<Date> = match clean_opt(form.end_date) {
         Some(d) => Some(d.parse().map_err(|_| laravel::abort(422))?),
         None => None,
@@ -551,9 +523,7 @@ pub async fn update_contract(
     if request.wants_json() {
         Ok(Json(json!({ "ok": true })).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Contrat mis à jour.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Contrat mis à jour.").into_response())
     }
 }
 
@@ -592,8 +562,6 @@ pub async fn destroy_contract(
     if request.wants_json() {
         Ok(Json(json!({ "ok": true })).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Contrat supprimé.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Contrat supprimé.").into_response())
     }
 }

@@ -121,10 +121,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     ))
 }
 
-pub async fn show(
-    Authenticated(user): Authenticated<User>,
-    invoice: Invoice,
-) -> laravel::Result<Page> {
+pub async fn show(Authenticated(user): Authenticated<User>, invoice: Invoice) -> laravel::Result<Page> {
     user.authorize(InvoicePolicy::view, &invoice).await?;
 
     let inv_id = invoice.id;
@@ -173,10 +170,7 @@ pub async fn show(
     })
     .collect::<laravel::Result<Vec<_>>>()?;
 
-    let paid_xaf: i64 = payments
-        .iter()
-        .filter_map(|p| p["amount_xaf"].as_i64())
-        .sum();
+    let paid_xaf: i64 = payments.iter().filter_map(|p| p["amount_xaf"].as_i64()).sum();
     let remaining_xaf = if invoice.kind == InvoiceKind::Proforma
         || matches!(invoice.status, InvoiceStatus::Annulee | InvoiceStatus::Convertie)
     {
@@ -224,12 +218,7 @@ pub async fn store(
 
     Client::find_or_fail(form.client_id).await?;
 
-    let issue_date: Date = match form
-        .issue_date
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
+    let issue_date: Date = match form.issue_date.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(d) => d.parse().map_err(|_| laravel::abort(422))?,
         None => laravel::now().in_tz("Africa/Libreville")?.date(),
     };
@@ -364,12 +353,7 @@ pub async fn store_payment(
 
     let inv_id = invoice.id;
     let amount = form.amount_xaf;
-    let paid_on: Date = match form
-        .paid_on
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
+    let paid_on: Date = match form.paid_on.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(d) => d.parse().map_err(|_| laravel::abort(422))?,
         None => laravel::now().in_tz("Africa/Libreville")?.date(),
     };
@@ -418,9 +402,7 @@ pub async fn store_payment(
     if request.wants_json() {
         Ok((StatusCode::CREATED, Json(json!({ "id": payment_id }))).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Versement enregistré.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Versement enregistré.").into_response())
     }
 }
 
@@ -528,8 +510,6 @@ pub async fn cancel(
     if request.wants_json() {
         Ok(Json(json!({ "ok": true })).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Facture annulée.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Facture annulée.").into_response())
     }
 }

@@ -16,8 +16,7 @@ pub fn is_non_sunday_iso_date(raw: &str) -> bool {
     if s.len() != 10 {
         return false;
     }
-    s.parse::<Date>()
-        .is_ok_and(|date| date.weekday() != Weekday::Sunday)
+    s.parse::<Date>().is_ok_and(|date| date.weekday() != Weekday::Sunday)
 }
 
 pub fn is_valid_hhmm_time(raw: &str) -> bool {
@@ -102,12 +101,8 @@ impl ValidationRule for IsoDate {
 impl ValidationRule for NonSundayIsoDate {
     async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
         match field.value.and_then(|value| value.as_str()) {
-            Some(value) if !is_valid_iso_date(value) => {
-                Err(field.reject("Choisissez une date valide (AAAA-MM-JJ)."))
-            }
-            Some(value) if !is_non_sunday_iso_date(value) => {
-                Err(field.reject("Le cabinet est fermé le dimanche."))
-            }
+            Some(value) if !is_valid_iso_date(value) => Err(field.reject("Choisissez une date valide (AAAA-MM-JJ).")),
+            Some(value) if !is_non_sunday_iso_date(value) => Err(field.reject("Le cabinet est fermé le dimanche.")),
             Some(_) => Ok(()),
             None => Err(field.reject("Choisissez une date.")),
         }

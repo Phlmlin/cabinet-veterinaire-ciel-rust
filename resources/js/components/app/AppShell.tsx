@@ -581,6 +581,14 @@ function AppShellInner({
                                     ))}
                                 </SelectContent>
                             </Select>
+                            {isAdmin && !props.auth.location && props.auth.locations.length > 1 && (
+                                <span className="rounded-md border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-800 dark:text-amber-300">
+                                    {t(
+                                        'Lecture globale — sélectionnez un cabinet pour créer ou modifier.',
+                                        'Global view — select a branch to create or edit records.',
+                                    )}
+                                </span>
+                            )}
                         </div>
                     )}
                     <div className="no-print flex flex-wrap items-start justify-between gap-4" data-tour="page-header">

@@ -142,9 +142,7 @@ async fn invoicing_partial_payments_conversion_cancellation_and_stock_rollback(
 }
 
 #[laravel::test]
-async fn cash_book_manual_entries_adjustment_delete_guard_and_reset(
-    app: Application,
-) -> laravel::Result<()> {
+async fn cash_book_manual_entries_adjustment_delete_guard_and_reset(app: Application) -> laravel::Result<()> {
     let secretary = User::factory().secretary().create().await?;
     let admin = User::factory().admin().create().await?;
     let client = Client::factory().create().await?;
@@ -252,9 +250,7 @@ async fn cash_book_manual_entries_adjustment_delete_guard_and_reset(
 }
 
 #[laravel::test]
-async fn stock_movements_and_purchase_order_single_reception_accounting(
-    app: Application,
-) -> laravel::Result<()> {
+async fn stock_movements_and_purchase_order_single_reception_accounting(app: Application) -> laravel::Result<()> {
     let secretary = User::factory().secretary().create().await?;
     let admin = User::factory().admin().create().await?;
 
@@ -341,11 +337,7 @@ async fn stock_movements_and_purchase_order_single_reception_accounting(
     let po_body = po_res.json();
     let po_id: Uuid = serde_json::from_value(po_body["id"].clone()).unwrap();
     assert_eq!(po_body["total_xaf"], 3600);
-    assert!(
-        po_body["number"]
-            .as_str()
-            .is_some_and(|n| n.starts_with("BC-"))
-    );
+    assert!(po_body["number"].as_str().is_some_and(|n| n.starts_with("BC-")));
 
     // Réception unique ajoute +3 unités (1 -> 4) et crée une sortie de caisse de 3 600 FCFA.
     app.post(format!("/achats/orders/{po_id}/receive"))
@@ -359,11 +351,9 @@ async fn stock_movements_and_purchase_order_single_reception_accounting(
         .await?;
     assert_eq!(stock_after, Some(4.0));
 
-    let cash_out = db::query!(
-        "SELECT amount_out_xaf FROM public.cash_entries WHERE purchase_order_id = {po_id}"
-    )
-    .scalar::<i64>()
-    .await?;
+    let cash_out = db::query!("SELECT amount_out_xaf FROM public.cash_entries WHERE purchase_order_id = {po_id}")
+        .scalar::<i64>()
+        .await?;
     assert_eq!(cash_out, Some(3600));
 
     // Une deuxième réception est refusée sans doubler le stock ni la sortie de caisse.

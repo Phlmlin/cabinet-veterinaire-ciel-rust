@@ -104,10 +104,7 @@ pub async fn portal(
         _ => "apercu".to_owned(),
     };
 
-    let clients = Client::query()
-        .filter(Client::profile_id.eq(user.id))
-        .get()
-        .await?;
+    let clients = Client::query().filter(Client::profile_id.eq(user.id)).get().await?;
 
     let primary_client = clients.first().cloned();
     let client_ids: Vec<Uuid> = clients.iter().map(|c| c.id).collect();
@@ -391,16 +388,8 @@ pub async fn book_appointment(
         invalid!(email => "Adresse e-mail invalide.");
     }
 
-    let date: Date = form
-        .date
-        .trim()
-        .parse()
-        .map_err(|_| laravel::abort(422))?;
-    let time: Time = form
-        .time
-        .trim()
-        .parse()
-        .map_err(|_| laravel::abort(422))?;
+    let date: Date = form.date.trim().parse().map_err(|_| laravel::abort(422))?;
+    let time: Time = form.time.trim().parse().map_err(|_| laravel::abort(422))?;
 
     let full_name = form.full_name.trim().to_owned();
     let phone = form.phone.trim().to_owned();
@@ -439,13 +428,10 @@ pub async fn book_appointment(
         .await?
         .flatten()
         {
-            let allowed = db::query!(
-                tx,
-                "SELECT clinic_private.client_link_allowed({cid}) AS allowed"
-            )
-            .scalar::<bool>()
-            .await?
-            .unwrap_or(false);
+            let allowed = db::query!(tx, "SELECT clinic_private.client_link_allowed({cid}) AS allowed")
+                .scalar::<bool>()
+                .await?
+                .unwrap_or(false);
             if allowed {
                 db::query!(
                     tx,
@@ -520,12 +506,10 @@ pub async fn cancel_appointment(
 
     let uid = user.id;
     let appt_id = appointment.id;
-    let cancelled = db::query!(
-        "SELECT clinic_private.cancel_client_appointment({uid}, {appt_id}) AS cancelled"
-    )
-    .scalar::<bool>()
-    .await?
-    .unwrap_or(false);
+    let cancelled = db::query!("SELECT clinic_private.cancel_client_appointment({uid}, {appt_id}) AS cancelled")
+        .scalar::<bool>()
+        .await?
+        .unwrap_or(false);
 
     if !cancelled {
         return if request.wants_json() {
@@ -750,9 +734,7 @@ pub async fn reschedule_appointment(
     if request.wants_json() {
         Ok(Json(json!({ "ok": true })).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Demande reprogrammée.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Demande reprogrammée.").into_response())
     }
 }
 
@@ -921,40 +903,34 @@ pub async fn dashboard(Authenticated(user): Authenticated<User>) -> laravel::Res
     })
     .collect::<laravel::Result<Vec<_>>>()?;
 
-    let site_requests_count = db::query!(
-        "SELECT count(*) FROM appointments WHERE source = 'site' AND status = 'a_confirmer'"
-    )
-    .scalar::<i64>()
-    .await?
-    .unwrap_or(0);
+    let site_requests_count =
+        db::query!("SELECT count(*) FROM appointments WHERE source = 'site' AND status = 'a_confirmer'")
+            .scalar::<i64>()
+            .await?
+            .unwrap_or(0);
 
-    let open_contracts_count = db::query!(
-        "SELECT count(*) FROM contract_requests WHERE status IN ('nouvelle', 'en_cours')"
-    )
-    .scalar::<i64>()
-    .await?
-    .unwrap_or(0);
+    let open_contracts_count =
+        db::query!("SELECT count(*) FROM contract_requests WHERE status IN ('nouvelle', 'en_cours')")
+            .scalar::<i64>()
+            .await?
+            .unwrap_or(0);
 
-    let vaccine_alerts_count = db::query!(
-        "SELECT count(*) FROM vaccinations WHERE next_due IS NOT NULL AND next_due <= {in_7}"
-    )
-    .scalar::<i64>()
-    .await?
-    .unwrap_or(0);
+    let vaccine_alerts_count =
+        db::query!("SELECT count(*) FROM vaccinations WHERE next_due IS NOT NULL AND next_due <= {in_7}")
+            .scalar::<i64>()
+            .await?
+            .unwrap_or(0);
 
-    let low_stock_count = db::query!(
-        "SELECT count(*) FROM products WHERE quantity <= threshold"
-    )
-    .scalar::<i64>()
-    .await?
-    .unwrap_or(0);
+    let low_stock_count = db::query!("SELECT count(*) FROM products WHERE quantity <= threshold")
+        .scalar::<i64>()
+        .await?
+        .unwrap_or(0);
 
-    let expiring_stock_count = db::query!(
-        "SELECT count(*) FROM products WHERE expiry_date IS NOT NULL AND expiry_date <= {in_30}"
-    )
-    .scalar::<i64>()
-    .await?
-    .unwrap_or(0);
+    let expiring_stock_count =
+        db::query!("SELECT count(*) FROM products WHERE expiry_date IS NOT NULL AND expiry_date <= {in_30}")
+            .scalar::<i64>()
+            .await?
+            .unwrap_or(0);
 
     let expiring_contracts_count = db::query!(
         "SELECT count(*) FROM employee_contracts WHERE end_date IS NOT NULL AND end_date BETWEEN {today} AND {in_30}"
@@ -1005,12 +981,10 @@ pub async fn dashboard(Authenticated(user): Authenticated<User>) -> laravel::Res
     .await?
     .unwrap_or(0);
 
-    let is_all_branches = db::query!(
-        "SELECT current_setting('ciel.representation', true) = 'all'"
-    )
-    .scalar::<bool>()
-    .await?
-    .unwrap_or(false);
+    let is_all_branches = db::query!("SELECT current_setting('ciel.representation', true) = 'all'")
+        .scalar::<bool>()
+        .await?
+        .unwrap_or(false);
 
     let branch_summary = if is_all_branches {
         db::query!(

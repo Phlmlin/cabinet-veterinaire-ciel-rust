@@ -101,10 +101,7 @@ pub async fn store(
         .trim()
         .to_owned();
 
-    if !matches!(
-        content_type.as_str(),
-        "application/pdf" | "image/jpeg" | "image/png"
-    ) {
+    if !matches!(content_type.as_str(), "application/pdf" | "image/jpeg" | "image/png") {
         return Err(laravel::abort(415));
     }
 
@@ -126,10 +123,7 @@ pub async fn store(
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
-pub async fn destroy(
-    Authenticated(user): Authenticated<User>,
-    request: Request,
-) -> laravel::Result<Response> {
+pub async fn destroy(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Response> {
     user.authorize(EmployeePolicy::manage_contracts, ()).await?;
 
     let Ok(paths) = request.json::<Vec<String>>() else {

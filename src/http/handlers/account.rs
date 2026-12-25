@@ -65,10 +65,7 @@ pub async fn update(
     Ok(Redirect::back().with("status", "Profil mis à jour."))
 }
 
-pub async fn update_password(
-    auth: Auth<User>,
-    Valid(form): Valid<UpdateAccountPassword>,
-) -> laravel::Result<Redirect> {
+pub async fn update_password(auth: Auth<User>, Valid(form): Valid<UpdateAccountPassword>) -> laravel::Result<Redirect> {
     auth.update_password(&form.password).await?;
 
     Ok(Redirect::back().with("status", "Mot de passe modifié."))

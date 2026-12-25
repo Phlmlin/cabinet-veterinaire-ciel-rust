@@ -4,9 +4,7 @@ use laravel::str::Uuid;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn public_pages_and_anonymized_availability_work_without_leaking_pii(
-    app: Application,
-) -> laravel::Result<()> {
+async fn public_pages_and_anonymized_availability_work_without_leaking_pii(app: Application) -> laravel::Result<()> {
     for path in [
         "/",
         "/services",
@@ -24,9 +22,7 @@ async fn public_pages_and_anonymized_availability_work_without_leaking_pii(
     }
 
     // 2027-01-11 (lundi) au 2027-01-17 (dimanche) -> 7 jours, dimanche fermé.
-    let res = app
-        .get("/api/availability?from=2027-01-11&to=2027-01-17")
-        .await;
+    let res = app.get("/api/availability?from=2027-01-11&to=2027-01-17").await;
     res.assert_ok();
     let days_val = res.json();
     let days = days_val.as_array().expect("days array");
@@ -45,9 +41,7 @@ async fn public_pages_and_anonymized_availability_work_without_leaking_pii(
 }
 
 #[laravel::test]
-async fn schedule_exceptions_override_weekly_hours_and_block_closed_dates(
-    app: Application,
-) -> laravel::Result<()> {
+async fn schedule_exceptions_override_weekly_hours_and_block_closed_dates(app: Application) -> laravel::Result<()> {
     let client = User::factory().clinic_client().create().await?;
     let secretary = User::factory().secretary().create().await?;
 
@@ -69,11 +63,7 @@ async fn schedule_exceptions_override_weekly_hours_and_block_closed_dates(
         .await
         .assert_redirect();
 
-    let slots_closed_val = app
-        .get("/api/slots?date=2027-01-11")
-        .await
-        .assert_ok()
-        .json();
+    let slots_closed_val = app.get("/api/slots?date=2027-01-11").await.assert_ok().json();
     let slots_closed = slots_closed_val.as_array().expect("slots array");
     assert!(slots_closed.is_empty());
 
@@ -109,11 +99,7 @@ async fn schedule_exceptions_override_weekly_hours_and_block_closed_dates(
         .await
         .assert_redirect();
 
-    let slots_custom_val = app
-        .get("/api/slots?date=2027-01-11")
-        .await
-        .assert_ok()
-        .json();
+    let slots_custom_val = app.get("/api/slots?date=2027-01-11").await.assert_ok().json();
     let slots_custom = slots_custom_val.as_array().expect("slots array");
     assert_eq!(slots_custom.len(), 2);
     assert_eq!(slots_custom[0]["slot_time"], "10:00:00");
@@ -207,16 +193,9 @@ async fn public_booking_enforces_capacity_emergency_sunday_honeypot_and_phone_qu
     assert!(j1["linkToken"].is_string());
 
     // Vérifier qu'il ne reste plus de places sur 09:00.
-    let slots_val = app
-        .get("/api/slots?date=2027-01-12")
-        .await
-        .assert_ok()
-        .json();
+    let slots_val = app.get("/api/slots?date=2027-01-12").await.assert_ok().json();
     let slots = slots_val.as_array().expect("slots array");
-    let slot_09 = slots
-        .iter()
-        .find(|s| s["slot_time"] == "09:00:00")
-        .expect("09:00 slot");
+    let slot_09 = slots.iter().find(|s| s["slot_time"] == "09:00:00").expect("09:00 slot");
     assert_eq!(slot_09["remaining"], 0);
 
     // 4. 3e réservation non urgente refusée (créneau plein) + zéro écriture partielle.
@@ -288,14 +267,8 @@ async fn public_booking_enforces_capacity_emergency_sunday_honeypot_and_phone_qu
 }
 
 #[laravel::test]
-async fn public_booking_rejects_past_dates_and_returns_no_past_slots(
-    app: Application,
-) -> laravel::Result<()> {
-    let past_slots = app
-        .get("/api/slots?date=2020-01-06")
-        .await
-        .assert_ok()
-        .json();
+async fn public_booking_rejects_past_dates_and_returns_no_past_slots(app: Application) -> laravel::Result<()> {
+    let past_slots = app.get("/api/slots?date=2020-01-06").await.assert_ok().json();
     assert!(past_slots.as_array().expect("slots array").is_empty());
 
     app.post("/rendez-vous")
@@ -319,9 +292,7 @@ async fn public_booking_rejects_past_dates_and_returns_no_past_slots(
 }
 
 #[laravel::test]
-async fn follow_up_contracts_public_submission_quota_and_staff_linking(
-    app: Application,
-) -> laravel::Result<()> {
+async fn follow_up_contracts_public_submission_quota_and_staff_linking(app: Application) -> laravel::Result<()> {
     let client_user = User::factory().clinic_client().create().await?;
     let secretary = User::factory().secretary().create().await?;
 
@@ -349,11 +320,7 @@ async fn follow_up_contracts_public_submission_quota_and_staff_linking(
     created.assert_created();
     let payload: serde_json::Value = created.json();
     let req_id: Uuid = serde_json::from_value(payload["id"].clone()).unwrap();
-    assert!(
-        payload["requestNo"]
-            .as_str()
-            .is_some_and(|s| s.starts_with("CTR-"))
-    );
+    assert!(payload["requestNo"].as_str().is_some_and(|s| s.starts_with("CTR-")));
 
     // 2e et 3e passent, 4e dépasse le quota 3/h pour ce téléphone.
     for _ in 0..2 {
@@ -376,10 +343,7 @@ async fn follow_up_contracts_public_submission_quota_and_staff_linking(
         .assert_status(429);
 
     // Un client ne peut pas accéder à /contrats.
-    app.get("/contrats")
-        .acting_as(&client_user)
-        .await
-        .assert_forbidden();
+    app.get("/contrats").acting_as(&client_user).await.assert_forbidden();
 
     // Le personnel met à jour le statut et convertit/rattache en fiche client.
     app.patch(format!("/contrats/{req_id}/status"))
@@ -399,18 +363,13 @@ async fn follow_up_contracts_public_submission_quota_and_staff_linking(
     let linked_cid = updated.client_id.expect("linked client");
     let client_rec = Client::find_or_fail(linked_cid).await?;
     assert_eq!(client_rec.full_name, "Ferme Libreville");
-    assert_eq!(
-        client_rec.contract_type,
-        app::models::ContractType::Ferme
-    );
+    assert_eq!(client_rec.contract_type, app::models::ContractType::Ferme);
 
     Ok(())
 }
 
 #[laravel::test]
-async fn client_portal_scopes_data_hides_drafts_and_restricts_cancellation(
-    app: Application,
-) -> laravel::Result<()> {
+async fn client_portal_scopes_data_hides_drafts_and_restricts_cancellation(app: Application) -> laravel::Result<()> {
     let client_a = User::factory().clinic_client().create().await?;
     let client_b = User::factory().clinic_client().create().await?;
 

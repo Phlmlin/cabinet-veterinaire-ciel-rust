@@ -21,7 +21,10 @@ pub async fn branch_context(request: Request, next: Next) -> laravel::Result<Res
     let admin = user.is_admin().await?;
     let locations = staff_locations(&user, admin).await?;
     if locations.is_empty() {
-        return Err(laravel::abort(403));
+        return Err(laravel::abort_with(
+            403,
+            "Aucun cabinet ne vous est affecté. Demandez à un administrateur de vous rattacher à un cabinet.",
+        ));
     }
     let selected = current_location(&request, &locations, admin);
     if selected.is_none() && request.method() != Method::GET && request.method() != Method::HEAD {
@@ -56,9 +59,15 @@ pub async fn branch_context(request: Request, next: Next) -> laravel::Result<Res
             )
             .select_one()
             .await?;
-            let scoped = db::query!(tx, "SELECT 'appointments'::regclass = 'clinic_scope.appointments'::regclass")
-                .scalar::<bool>().await?;
-            if scoped != Some(true) { return Err(laravel::abort(500)); }
+            let scoped = db::query!(
+                tx,
+                "SELECT 'appointments'::regclass = 'clinic_scope.appointments'::regclass"
+            )
+            .scalar::<bool>()
+            .await?;
+            if scoped != Some(true) {
+                return Err(laravel::abort(500));
+            }
             let response = next.run(request).await;
             if response.status().is_success() || response.status().is_redirection() {
                 db::query!(

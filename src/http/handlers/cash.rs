@@ -70,11 +70,7 @@ pub async fn index(
     let today = laravel::now().in_tz("Africa/Libreville")?.date();
     let month_start = Date::new(today.year(), today.month(), 1)?;
 
-    let from_date = query
-        .from
-        .trim()
-        .parse::<Date>()
-        .unwrap_or(month_start);
+    let from_date = query.from.trim().parse::<Date>().unwrap_or(month_start);
     let to_date = query.to.trim().parse::<Date>().unwrap_or(today);
     let kind_filter = query.kind_tag.trim().to_owned();
 
@@ -168,12 +164,7 @@ pub async fn store(
     user.authorize(CashEntryPolicy::create, ()).await?;
     let (form, request) = input.into_parts();
 
-    let entry_date: Date = match form
-        .entry_date
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
+    let entry_date: Date = match form.entry_date.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(d) => d.parse().map_err(|_| laravel::abort(422))?,
         None => laravel::now().in_tz("Africa/Libreville")?.date(),
     };
@@ -217,9 +208,7 @@ pub async fn store(
     if request.wants_json() {
         Ok((StatusCode::CREATED, Json(json!({ "id": id }))).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Écriture enregistrée.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Écriture enregistrée.").into_response())
     }
 }
 
@@ -230,12 +219,10 @@ pub async fn adjust(
     user.authorize(CashEntryPolicy::create, ()).await?;
     let (form, request) = input.into_parts();
 
-    let theoretical = db::query!(
-        "SELECT COALESCE(sum(amount_in_xaf - amount_out_xaf), 0)::bigint FROM cash_entries"
-    )
-    .scalar::<i64>()
-    .await?
-    .unwrap_or(0);
+    let theoretical = db::query!("SELECT COALESCE(sum(amount_in_xaf - amount_out_xaf), 0)::bigint FROM cash_entries")
+        .scalar::<i64>()
+        .await?
+        .unwrap_or(0);
 
     let diff = form.counted_xaf - theoretical;
     if diff == 0 {
@@ -272,9 +259,7 @@ pub async fn adjust(
     if request.wants_json() {
         Ok((StatusCode::CREATED, Json(json!({ "id": id, "diff": diff }))).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Caisse ajustée.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Caisse ajustée.").into_response())
     }
 }
 
@@ -305,9 +290,7 @@ pub async fn destroy(
     if request.wants_json() {
         Ok(Json(json!({ "ok": true })).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Écriture supprimée.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Écriture supprimée.").into_response())
     }
 }
 

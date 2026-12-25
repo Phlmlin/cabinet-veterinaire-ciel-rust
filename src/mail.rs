@@ -141,11 +141,7 @@ fn email_otp_box(code: &str, caption: &str) -> String {
 fn email_details_table(rows: &[(&str, String)]) -> String {
     let mut trs = String::new();
     for (idx, (label, value)) in rows.iter().enumerate() {
-        let border_top = if idx == 0 {
-            ""
-        } else {
-            "border-top:1px solid #e2e8f0;"
-        };
+        let border_top = if idx == 0 { "" } else { "border-top:1px solid #e2e8f0;" };
         trs.push_str(&format!(
             r#"<tr>
   <td style="{border_top}padding:11px 16px;font-size:13px;color:#5b6b84;width:36%;vertical-align:top;">{}</td>
@@ -295,7 +291,9 @@ impl Mailable for VerificationCodeMail {
             ("Vérification e-mail", BadgeTone::Brand),
             "Confirmez votre adresse e-mail",
             &body,
-            Some("Si vous n'avez pas créé de compte sur Cabinet Vétérinaire CIEL, vous pouvez ignorer cet e-mail en toute sécurité."),
+            Some(
+                "Si vous n'avez pas créé de compte sur Cabinet Vétérinaire CIEL, vous pouvez ignorer cet e-mail en toute sécurité.",
+            ),
         );
 
         Ok(Message::new()
@@ -329,7 +327,9 @@ impl Mailable for PasswordResetCodeMail {
             ("Sécurité du compte", BadgeTone::Warning),
             "Réinitialisation de votre mot de passe",
             &body,
-            Some("Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail : votre mot de passe actuel reste inchangé."),
+            Some(
+                "Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail : votre mot de passe actuel reste inchangé.",
+            ),
         );
 
         Ok(Message::new()
@@ -411,10 +411,7 @@ impl Mailable for AppointmentStatusMail {
         lines.push(String::new());
         lines.push("L'équipe du Cabinet Vétérinaire CIEL".to_owned());
 
-        Ok(Message::new()
-            .subject(&self.subject)
-            .text(lines.join("\n"))
-            .html(html))
+        Ok(Message::new().subject(&self.subject).text(lines.join("\n")).html(html))
     }
 }
 
@@ -456,7 +453,15 @@ impl Mailable for StaffAppointmentAlertMail {
             rows.push(("Priorité", "URGENCE VÉTÉRINAIRE".to_owned()));
         }
         let reason_block = match self.reason.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            Some(reason) => email_callout("Motif indiqué", reason, if self.is_emergency { BadgeTone::Danger } else { BadgeTone::Brand }),
+            Some(reason) => email_callout(
+                "Motif indiqué",
+                reason,
+                if self.is_emergency {
+                    BadgeTone::Danger
+                } else {
+                    BadgeTone::Brand
+                },
+            ),
             None => String::new(),
         };
         let body = format!(
@@ -487,10 +492,7 @@ impl Mailable for StaffAppointmentAlertMail {
         lines.push(String::new());
         lines.push(format!("Ouvrir l'agenda : {}", self.agenda_url));
 
-        Ok(Message::new()
-            .subject(&self.subject)
-            .text(lines.join("\n"))
-            .html(html))
+        Ok(Message::new().subject(&self.subject).text(lines.join("\n")).html(html))
     }
 }
 
@@ -709,11 +711,7 @@ pub async fn clinic_alert_email() -> Option<String> {
     plausible_email(row)
 }
 
-pub async fn queue_staff_appointment_alert(
-    appointment_id: Uuid,
-    subject_prefix: &str,
-    action_label: &str,
-) {
+pub async fn queue_staff_appointment_alert(appointment_id: Uuid, subject_prefix: &str, action_label: &str) {
     let Some(to) = clinic_alert_email().await else {
         return;
     };
@@ -745,10 +743,16 @@ pub async fn queue_staff_appointment_alert(
     let Ok(time) = r.try_get::<String>("scheduled_time") else {
         return;
     };
-    let client_name = r.try_get::<String>("client_name").unwrap_or_else(|_| "Client".to_owned());
+    let client_name = r
+        .try_get::<String>("client_name")
+        .unwrap_or_else(|_| "Client".to_owned());
     let client_phone = r.try_get::<String>("client_phone").unwrap_or_else(|_| "—".to_owned());
-    let animal_name = r.try_get::<String>("animal_name").unwrap_or_else(|_| "Animal".to_owned());
-    let branch_name = r.try_get::<String>("branch_name").unwrap_or_else(|_| "Cabinet CIEL".to_owned());
+    let animal_name = r
+        .try_get::<String>("animal_name")
+        .unwrap_or_else(|_| "Animal".to_owned());
+    let branch_name = r
+        .try_get::<String>("branch_name")
+        .unwrap_or_else(|_| "Cabinet CIEL".to_owned());
     let is_emergency = r.try_get::<bool>("is_emergency").unwrap_or(false);
     let reason = r.try_get::<Option<String>>("reason").ok().flatten();
 
@@ -770,12 +774,7 @@ pub async fn queue_staff_appointment_alert(
     }
 }
 
-pub async fn queue_appointment_status_mail(
-    appointment_id: Uuid,
-    subject: &str,
-    headline: &str,
-    note: Option<String>,
-) {
+pub async fn queue_appointment_status_mail(appointment_id: Uuid, subject: &str, headline: &str, note: Option<String>) {
     let row = db::query!(
         "SELECT ap.scheduled_date::text AS scheduled_date, ap.scheduled_time::text AS scheduled_time,
                 COALESCE(c.full_name, ap.contact_name, 'Client') AS client_name,
@@ -811,11 +810,17 @@ pub async fn queue_appointment_status_mail(
     let mail = AppointmentStatusMail {
         subject: subject.to_owned(),
         headline: headline.to_owned(),
-        client_name: r.try_get::<String>("client_name").unwrap_or_else(|_| "Client".to_owned()),
-        animal_name: r.try_get::<String>("animal_name").unwrap_or_else(|_| "Votre animal".to_owned()),
+        client_name: r
+            .try_get::<String>("client_name")
+            .unwrap_or_else(|_| "Client".to_owned()),
+        animal_name: r
+            .try_get::<String>("animal_name")
+            .unwrap_or_else(|_| "Votre animal".to_owned()),
         date_label: format_fr_date(&date),
         time_label: time.chars().take(5).collect(),
-        branch_name: r.try_get::<String>("branch_name").unwrap_or_else(|_| "Cabinet CIEL".to_owned()),
+        branch_name: r
+            .try_get::<String>("branch_name")
+            .unwrap_or_else(|_| "Cabinet CIEL".to_owned()),
         branch_address: r.try_get::<String>("branch_address").unwrap_or_default(),
         branch_phone: r.try_get::<String>("branch_phone").unwrap_or_default(),
         note,
@@ -853,8 +858,12 @@ pub async fn queue_prescription_validated_mail(prescription_id: Uuid) {
     let prescribed_on = r.try_get::<String>("prescribed_on").unwrap_or_default();
 
     let mail = PrescriptionValidatedMail {
-        client_name: r.try_get::<String>("client_name").unwrap_or_else(|_| "Client".to_owned()),
-        animal_name: r.try_get::<String>("animal_name").unwrap_or_else(|_| "Votre animal".to_owned()),
+        client_name: r
+            .try_get::<String>("client_name")
+            .unwrap_or_else(|_| "Client".to_owned()),
+        animal_name: r
+            .try_get::<String>("animal_name")
+            .unwrap_or_else(|_| "Votre animal".to_owned()),
         prescribed_on: format_fr_date(&prescribed_on),
         portal_url: app_url("/portail?vue=factures"),
     };
@@ -896,7 +905,9 @@ pub async fn queue_payment_received_mail(invoice_id: Uuid, amount_xaf: i64) {
         .unwrap_or_else(|| "Facture".to_owned());
 
     let mail = PaymentReceivedMail {
-        client_name: r.try_get::<String>("client_name").unwrap_or_else(|_| "Client".to_owned()),
+        client_name: r
+            .try_get::<String>("client_name")
+            .unwrap_or_else(|_| "Client".to_owned()),
         invoice_number: number,
         amount_label: format_xaf(amount_xaf),
         remaining_label: format_xaf(remaining),

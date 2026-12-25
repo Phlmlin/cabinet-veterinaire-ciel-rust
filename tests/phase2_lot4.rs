@@ -4,9 +4,7 @@ use laravel::str::Uuid;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn employees_contracts_current_selection_30d_expiry_and_file_cleanup(
-    app: Application,
-) -> laravel::Result<()> {
+async fn employees_contracts_current_selection_30d_expiry_and_file_cleanup(app: Application) -> laravel::Result<()> {
     let secretary = User::factory().secretary().create().await?;
     let admin = User::factory().admin().create().await?;
     let today = laravel::now().in_tz("Africa/Libreville")?.date();
@@ -26,11 +24,7 @@ async fn employees_contracts_current_selection_30d_expiry_and_file_cleanup(
     emp_res.assert_created();
     let emp_body = emp_res.json();
     let emp_id: Uuid = serde_json::from_value(emp_body["id"].clone()).unwrap();
-    assert!(
-        emp_body["matricule"]
-            .as_str()
-            .is_some_and(|m| m.starts_with("EMP-"))
-    );
+    assert!(emp_body["matricule"].as_str().is_some_and(|m| m.starts_with("EMP-")));
 
     // 1. Contrat expiré, contrat actif à 30j inclus, contrat futur, et contrat à 31j.
     let past_start = today.checked_sub(200.days()).unwrap();
@@ -101,11 +95,9 @@ async fn employees_contracts_current_selection_30d_expiry_and_file_cleanup(
         .await
         .assert_ok();
     assert_eq!(
-        db::query!(
-            "SELECT count(*) FROM clinic_private.contract_files WHERE path = {contract_path_1}"
-        )
-        .scalar::<i64>()
-        .await?,
+        db::query!("SELECT count(*) FROM clinic_private.contract_files WHERE path = {contract_path_1}")
+            .scalar::<i64>()
+            .await?,
         Some(0)
     );
 
@@ -153,11 +145,9 @@ async fn employees_contracts_current_selection_30d_expiry_and_file_cleanup(
 
     assert!(Employee::find(emp_id).await?.is_none());
     assert_eq!(
-        db::query!(
-            "SELECT count(*) FROM clinic_private.contract_files WHERE path = {contract_path_2}"
-        )
-        .scalar::<i64>()
-        .await?,
+        db::query!("SELECT count(*) FROM clinic_private.contract_files WHERE path = {contract_path_2}")
+            .scalar::<i64>()
+            .await?,
         Some(0)
     );
 
@@ -256,17 +246,12 @@ async fn reports_group_by_owner_sort_by_due_then_billed_and_export_utf8_bom_csv(
 }
 
 #[laravel::test]
-async fn audit_logs_settings_logo_propagation_and_admin_reset_all_data(
-    app: Application,
-) -> laravel::Result<()> {
+async fn audit_logs_settings_logo_propagation_and_admin_reset_all_data(app: Application) -> laravel::Result<()> {
     let secretary = User::factory().secretary().create().await?;
     let admin = User::factory().admin().create().await?;
 
     // Secrétaire bloqué sur /journal et /parametres.
-    app.get("/journal")
-        .acting_as(&secretary)
-        .await
-        .assert_forbidden();
+    app.get("/journal").acting_as(&secretary).await.assert_forbidden();
     app.patch("/parametres")
         .acting_as(&secretary)
         .json(json!({ "clinic_name": "Hack" }))

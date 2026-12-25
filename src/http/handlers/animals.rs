@@ -8,8 +8,7 @@ use serde_json::json;
 
 use crate::http::handlers::clients::MotivatedDeleteForm;
 use crate::models::{
-    Animal, AnimalPolicy, Client, Consultation, ConsultationPolicy, Prescription,
-    PrescriptionPolicy, User, UserPolicy,
+    Animal, AnimalPolicy, Client, Consultation, ConsultationPolicy, Prescription, PrescriptionPolicy, User, UserPolicy,
 };
 use crate::rules::IsoDate;
 
@@ -170,10 +169,7 @@ pub async fn index(
     ))
 }
 
-pub async fn show(
-    Authenticated(user): Authenticated<User>,
-    animal: Animal,
-) -> laravel::Result<Page> {
+pub async fn show(Authenticated(user): Authenticated<User>, animal: Animal) -> laravel::Result<Page> {
     user.authorize(UserPolicy::access_backoffice, ()).await?;
 
     let aid = animal.id;
@@ -433,12 +429,9 @@ pub async fn destroy(
         db::query!(tx, "SELECT set_config('app.user_id', {actor_id}, true)")
             .select_one()
             .await?;
-        db::query!(
-            tx,
-            "SELECT public.delete_animal({aid}, {reason}) AS impact"
-        )
-        .scalar::<serde_json::Value>()
-        .await
+        db::query!(tx, "SELECT public.delete_animal({aid}, {reason}) AS impact")
+            .scalar::<serde_json::Value>()
+            .await
     })
     .await?
     .unwrap_or(json!({}));
@@ -563,10 +556,7 @@ pub async fn store_prescription(
     user.authorize(PrescriptionPolicy::create, ()).await?;
     let (form, request) = input.into_parts();
 
-    let has_content = form
-        .content
-        .as_deref()
-        .is_some_and(|s| !s.trim().is_empty());
+    let has_content = form.content.as_deref().is_some_and(|s| !s.trim().is_empty());
     if !has_content && form.items.is_empty() {
         invalid!(content => "Ajoutez au moins un médicament ou un contenu libre.");
     }
@@ -646,8 +636,6 @@ pub async fn validate_prescription(
     if request.wants_json() {
         Ok(Json(json!({ "ok": true })).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Ordonnance validée.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Ordonnance validée.").into_response())
     }
 }

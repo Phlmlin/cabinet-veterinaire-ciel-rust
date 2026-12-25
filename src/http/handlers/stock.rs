@@ -188,9 +188,7 @@ pub async fn store_product(
     if request.wants_json() {
         Ok((StatusCode::CREATED, Json(json!({ "id": id }))).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Produit enregistré.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Produit enregistré.").into_response())
     }
 }
 
@@ -235,9 +233,7 @@ pub async fn update_product(
     if request.wants_json() {
         Ok(Json(json!({ "ok": true })).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Produit mis à jour.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Produit mis à jour.").into_response())
     }
 }
 
@@ -254,9 +250,7 @@ pub async fn destroy_product(
         db::query!(tx, "SELECT set_config('app.user_id', {actor_id}, true)")
             .select_one()
             .await?;
-        db::query!(tx, "DELETE FROM products WHERE id = {pid}")
-            .delete()
-            .await?;
+        db::query!(tx, "DELETE FROM products WHERE id = {pid}").delete().await?;
         Ok(())
     })
     .await?;
@@ -264,9 +258,7 @@ pub async fn destroy_product(
     if request.wants_json() {
         Ok(Json(json!({ "ok": true })).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Produit supprimé.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Produit supprimé.").into_response())
     }
 }
 
@@ -297,19 +289,13 @@ pub async fn store_movement(
             .select_one()
             .await?;
 
-        let current_qty = db::query!(
-            tx,
-            "SELECT quantity::float8 FROM products WHERE id = {pid} FOR UPDATE"
-        )
-        .scalar::<f64>()
-        .await?
-        .ok_or_else(|| StockTxSignal("Produit introuvable.".to_owned()))?;
+        let current_qty = db::query!(tx, "SELECT quantity::float8 FROM products WHERE id = {pid} FOR UPDATE")
+            .scalar::<f64>()
+            .await?
+            .ok_or_else(|| StockTxSignal("Produit introuvable.".to_owned()))?;
 
         if form.kind == MovementKind::Sortie && current_qty < qty {
-            return Err(StockTxSignal(format!(
-                "Stock insuffisant (disponible: {current_qty})."
-            ))
-            .into());
+            return Err(StockTxSignal(format!("Stock insuffisant (disponible: {current_qty}).")).into());
         }
 
         let mov_id = db::query!(
@@ -343,8 +329,6 @@ pub async fn store_movement(
     if request.wants_json() {
         Ok((StatusCode::CREATED, Json(json!({ "id": movement_id }))).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Mouvement enregistré.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Mouvement enregistré.").into_response())
     }
 }

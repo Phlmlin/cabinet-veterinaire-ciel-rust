@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { toast } from 'sonner';
-import { Link as LinkIcon } from 'lucide-react';
+import { Link as LinkIcon, Plus } from 'lucide-react';
 import { AppShell, EmptyState } from '@/components/app/AppShell';
 import { DeleteRecordDialog } from '@/components/app/DeleteRecordDialog';
 import { useI18n } from '@/lib/i18n';
@@ -89,8 +89,14 @@ export default function ClientDetail() {
                 />
 
                 <Card className="lg:col-span-2">
-                    <CardHeader>
+                    <CardHeader className="flex flex-row items-center justify-between gap-2">
                         <CardTitle className="text-base">{t('Animaux', 'Animals')}</CardTitle>
+                        <Button asChild size="sm" variant="outline" className="gap-1.5">
+                            <Link href={`/animaux?client=${c.id}`}>
+                                <Plus className="size-3.5" />
+                                {t('Nouvel animal', 'New animal')}
+                            </Link>
+                        </Button>
                     </CardHeader>
                     <CardContent>
                         {props.animals.length === 0 ? (

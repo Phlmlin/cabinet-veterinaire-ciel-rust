@@ -42,6 +42,20 @@ type BackendReminder = {
     client_phone: string;
 };
 
+type RecordedVaccination = {
+    id: string;
+    vaccine: string;
+    given_on: string;
+    next_due: string | null;
+    notes: string | null;
+    animal_id: string;
+    animal_name: string;
+    animal_species: string;
+    client_id: string;
+    client_full_name: string;
+    client_phone: string;
+};
+
 type VaccineAnimal = {
     id: string;
     name: string;
@@ -51,12 +65,13 @@ type VaccineAnimal = {
 
 type VaccinesProps = SharedPageProps & {
     allReminders: BackendReminder[];
+    recordedVaccinations?: RecordedVaccination[];
     animals: VaccineAnimal[];
     filter?: string;
     q?: string;
 };
 
-type Filter = 'retard' | 'today' | 'tomorrow' | 'd3' | 'd7' | 'd30' | 'all';
+type Filter = 'retard' | 'today' | 'tomorrow' | 'd3' | 'd7' | 'd30' | 'all' | 'recorded';
 
 export default function VaccinesPage() {
     const { t } = useI18n();
@@ -81,6 +96,21 @@ export default function VaccinesPage() {
         return pendingReminders(mapped);
     }, [props.allReminders]);
 
+    const recordedRows = useMemo<VaccinationRow[]>(() => {
+        return (props.recordedVaccinations ?? []).map((r) => ({
+            id: r.id,
+            vaccine: r.vaccine,
+            given_on: r.given_on,
+            next_due: r.next_due,
+            animal_id: r.animal_id,
+            animal_name: r.animal_name,
+            species: r.animal_species,
+            client_id: r.client_id,
+            client_name: r.client_full_name,
+            client_phone: r.client_phone,
+        }));
+    }, [props.recordedVaccinations]);
+
     const filters: { key: Filter; label: string }[] = [
         { key: 'retard', label: t('En retard', 'Overdue') },
         { key: 'today', label: t("Aujourd'hui", 'Today') },
@@ -88,10 +118,24 @@ export default function VaccinesPage() {
         { key: 'd3', label: t('3 jours', '3 days') },
         { key: 'd7', label: t('7 jours', '7 days') },
         { key: 'd30', label: t('30 jours', '30 days') },
-        { key: 'all', label: t('Tous', 'All') },
+        { key: 'all', label: t('Tous les rappels', 'All reminders') },
+        { key: 'recorded', label: `${t('Enregistrés', 'Recorded')} (${recordedRows.length})` },
     ];
 
+    const filteredRecorded = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        if (!q) return recordedRows;
+        return recordedRows.filter((r) => {
+            const hay = [r.animal_name, r.species, r.client_name, r.client_phone, r.vaccine]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+            return hay.includes(q);
+        });
+    }, [recordedRows, search]);
+
     const filtered = useMemo(() => {
+        if (filter === 'recorded') return filteredRecorded;
         const q = search.trim().toLowerCase();
         return rows.filter((r) => {
             const d = diffDaysISO(today, r.next_due!);
@@ -117,14 +161,17 @@ export default function VaccinesPage() {
                 .toLowerCase();
             return hay.includes(q);
         });
-    }, [rows, filter, search, today]);
+    }, [rows, filteredRecorded, filter, search, today]);
 
     return (
         <AppShell
             eyebrow={t('Dossiers médicaux', 'Medical records')}
             title={t('Rappels de vaccins', 'Vaccine reminders')}
-            description={t('Rappels de vaccination à honorer', 'Vaccination reminders to honour')}
-            actions={<NewVaccineDialog animals={props.animals ?? []} />}
+            description={t(
+                'Rappels de vaccination à honorer et registre des injections enregistrées',
+                'Vaccination reminders to honour and recorded vaccinations log',
+            )}
+            actions={<NewVaccineDialog animals={props.animals ?? []} onCreated={() => setFilter('recorded')} />}
         >
             <Head title={t('Vaccins — Cabinet Vétérinaire CIEL', 'Vaccines — Cabinet Vétérinaire CIEL')} />
             <Card>
@@ -159,11 +206,34 @@ export default function VaccinesPage() {
                 <CardContent>
                     {filtered.length === 0 ? (
                         <EmptyState
-                            title={t('Aucun rappel', 'No reminder')}
-                            description={t(
-                                'Aucun vaccin à renouveler pour cette période.',
-                                'No vaccine due for this period.',
-                            )}
+                            title={
+                                filter === 'recorded'
+                                    ? t('Aucun vaccin enregistré', 'No vaccination recorded')
+                                    : t('Aucun rappel', 'No reminder')
+                            }
+                            description={
+                                filter === 'recorded'
+                                    ? t('Aucune injection enregistrée pour le moment.', 'No vaccination recorded yet.')
+                                    : t(
+                                          'Aucun vaccin à renouveler pour cette période.',
+                                          'No vaccine due for this period.',
+                                      )
+                            }
+                            action={
+                                filter !== 'recorded' && recordedRows.length > 0 ? (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => setFilter('recorded')}
+                                    >
+                                        {t(
+                                            `Voir les ${recordedRows.length} vaccin(s) enregistré(s)`,
+                                            `View ${recordedRows.length} recorded vaccine(s)`,
+                                        )}
+                                    </Button>
+                                ) : undefined
+                            }
                         />
                     ) : (
                         <>
@@ -176,7 +246,11 @@ export default function VaccinesPage() {
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead>{t('Urgence', 'Urgency')}</TableHead>
+                                            <TableHead>
+                                                {filter === 'recorded'
+                                                    ? t('Injecté le', 'Given on')
+                                                    : t('Urgence', 'Urgency')}
+                                            </TableHead>
                                             <TableHead>{t('Animal', 'Animal')}</TableHead>
                                             <TableHead>{t('Propriétaire', 'Owner')}</TableHead>
                                             <TableHead>{t('Téléphone', 'Phone')}</TableHead>
@@ -187,22 +261,35 @@ export default function VaccinesPage() {
                                     </TableHeader>
                                     <TableBody>
                                         {filtered.map((r) => {
-                                            const u = vaccineUrgency(r.next_due!, today);
-                                            const urgent = diffDaysISO(today, r.next_due!) <= 7;
+                                            const u = r.next_due ? vaccineUrgency(r.next_due, today) : null;
+                                            const urgent = r.next_due ? diffDaysISO(today, r.next_due) <= 7 : false;
                                             return (
-                                                <TableRow key={r.id} className={cn(urgent && 'bg-destructive/5')}>
+                                                <TableRow
+                                                    key={r.id}
+                                                    className={cn(
+                                                        filter !== 'recorded' && urgent && 'bg-destructive/5',
+                                                    )}
+                                                >
                                                     <TableCell>
-                                                        <span className="flex items-center gap-2 text-xs">
-                                                            <span
-                                                                className={cn(
-                                                                    'size-2.5 shrink-0 rounded-full',
-                                                                    URGENCY_DOT[u],
-                                                                )}
-                                                            />
-                                                            <span className={URGENCY_TEXT[u]}>
-                                                                {urgencyLabel(r.next_due!, t, today)}
+                                                        {filter === 'recorded' ? (
+                                                            <span className="font-mono text-xs tabular-nums">
+                                                                {formatDate(r.given_on)}
                                                             </span>
-                                                        </span>
+                                                        ) : u && r.next_due ? (
+                                                            <span className="flex items-center gap-2 text-xs">
+                                                                <span
+                                                                    className={cn(
+                                                                        'size-2.5 shrink-0 rounded-full',
+                                                                        URGENCY_DOT[u],
+                                                                    )}
+                                                                />
+                                                                <span className={URGENCY_TEXT[u]}>
+                                                                    {urgencyLabel(r.next_due, t, today)}
+                                                                </span>
+                                                            </span>
+                                                        ) : (
+                                                            '—'
+                                                        )}
                                                     </TableCell>
                                                     <TableCell>
                                                         <Link
@@ -241,7 +328,9 @@ export default function VaccinesPage() {
                                                     </TableCell>
                                                     <TableCell>{r.vaccine}</TableCell>
                                                     <TableCell className="font-mono text-xs tabular-nums">
-                                                        {formatDate(r.next_due)}
+                                                        {r.next_due
+                                                            ? formatDate(r.next_due)
+                                                            : t('Sans rappel', 'No reminder')}
                                                     </TableCell>
                                                     <TableCell>
                                                         <div className="flex justify-end gap-2">
@@ -259,14 +348,83 @@ export default function VaccinesPage() {
                     )}
                 </CardContent>
             </Card>
+            {filter !== 'recorded' && filteredRecorded.length > 0 ? (
+                <Card>
+                    <CardHeader className="pb-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="text-base font-semibold text-foreground">
+                                {t('Vaccins enregistrés', 'Recorded vaccinations')} ({filteredRecorded.length})
+                            </h2>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setFilter('recorded')}
+                                className="text-xs text-primary"
+                            >
+                                {t('Afficher uniquement le registre', 'Show recorded log only')}
+                            </Button>
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="overflow-x-auto rounded-[var(--panel-radius)] border border-border">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>{t('Injecté le', 'Given on')}</TableHead>
+                                        <TableHead>{t('Animal', 'Animal')}</TableHead>
+                                        <TableHead>{t('Propriétaire', 'Owner')}</TableHead>
+                                        <TableHead>{t('Vaccin', 'Vaccine')}</TableHead>
+                                        <TableHead>{t('Rappel prévu', 'Due on')}</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {filteredRecorded.slice(0, 15).map((r) => (
+                                        <TableRow key={`rec-${r.id}`}>
+                                            <TableCell className="font-mono text-xs tabular-nums">
+                                                {formatDate(r.given_on)}
+                                            </TableCell>
+                                            <TableCell>
+                                                <Link
+                                                    href={`/animaux/${r.animal_id}`}
+                                                    className="font-medium text-primary hover:underline"
+                                                >
+                                                    {r.animal_name}
+                                                </Link>
+                                                <span className="ml-1 text-xs text-muted-foreground">{r.species}</span>
+                                            </TableCell>
+                                            <TableCell>
+                                                {r.client_id ? (
+                                                    <Link
+                                                        href={`/clients/${r.client_id}`}
+                                                        className="text-primary hover:underline"
+                                                    >
+                                                        {r.client_name}
+                                                    </Link>
+                                                ) : (
+                                                    '—'
+                                                )}
+                                            </TableCell>
+                                            <TableCell>{r.vaccine}</TableCell>
+                                            <TableCell className="font-mono text-xs tabular-nums">
+                                                {r.next_due ? formatDate(r.next_due) : t('Sans rappel', 'No reminder')}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    </CardContent>
+                </Card>
+            ) : null}
         </AppShell>
     );
 }
 
 function ReminderCard({ row, today }: { row: VaccinationRow; today: string }) {
     const { t } = useI18n();
-    const u = vaccineUrgency(row.next_due!, today);
-    const urgent = diffDaysISO(today, row.next_due!) <= 7;
+    const u = row.next_due ? vaccineUrgency(row.next_due, today) : null;
+    const urgent = row.next_due ? diffDaysISO(today, row.next_due) <= 7 : false;
     return (
         <div
             className={cn(
@@ -275,9 +433,17 @@ function ReminderCard({ row, today }: { row: VaccinationRow; today: string }) {
             )}
         >
             <div className="flex items-center gap-2 text-xs">
-                <span className={cn('size-2.5 shrink-0 rounded-full', URGENCY_DOT[u])} />
-                <span className={URGENCY_TEXT[u]}>{urgencyLabel(row.next_due!, t, today)}</span>
-                <span className="ml-auto text-muted-foreground">{formatDate(row.next_due)}</span>
+                {u && row.next_due ? (
+                    <>
+                        <span className={cn('size-2.5 shrink-0 rounded-full', URGENCY_DOT[u])} />
+                        <span className={URGENCY_TEXT[u]}>{urgencyLabel(row.next_due, t, today)}</span>
+                    </>
+                ) : (
+                    <span className="text-muted-foreground">{t('Enregistré', 'Recorded')}</span>
+                )}
+                <span className="ml-auto text-muted-foreground">
+                    {row.next_due ? formatDate(row.next_due) : formatDate(row.given_on)}
+                </span>
             </div>
             <p className="mt-2 font-medium">
                 <Link href={`/animaux/${row.animal_id}`} className="text-primary hover:underline">
@@ -402,7 +568,7 @@ function BookButton({ row }: { row: VaccinationRow }) {
     );
 }
 
-function NewVaccineDialog({ animals }: { animals: VaccineAnimal[] }) {
+function NewVaccineDialog({ animals, onCreated }: { animals: VaccineAnimal[]; onCreated?: () => void }) {
     const { t } = useI18n();
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
@@ -448,6 +614,7 @@ function NewVaccineDialog({ animals }: { animals: VaccineAnimal[] }) {
                     setSearch('');
                     setVaccine('');
                     setNotes('');
+                    onCreated?.();
                 },
                 onError: (errs) =>
                     toast.error(Object.values(errs)[0] || t('Erreur lors de l’enregistrement.', 'Save error.')),

@@ -1,6 +1,5 @@
 use laravel::auth::social::{self, Provider};
 use laravel::auth::{Auth, EmailVerification, InvalidVerificationLink, MustVerifyEmail};
-use laravel::url::InvalidSignature;
 use laravel::cache;
 use laravel::crypt;
 use laravel::db;
@@ -11,6 +10,7 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::str::Uuid;
+use laravel::url::InvalidSignature;
 use laravel::validation::{ValidRequest, invalid};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -145,11 +145,7 @@ pub async fn login(auth: Auth<User>, input: ValidRequest<LoginForm>) -> laravel:
 
     if !user.is_active().await? {
         return if request.wants_json() {
-            Ok((
-                StatusCode::FORBIDDEN,
-                Json(json!({ "code": "ACCOUNT_DISABLED" })),
-            )
-                .into_response())
+            Ok((StatusCode::FORBIDDEN, Json(json!({ "code": "ACCOUNT_DISABLED" }))).into_response())
         } else {
             invalid!(email => "Ce compte a été désactivé.");
         };
@@ -168,10 +164,7 @@ pub async fn login(auth: Auth<User>, input: ValidRequest<LoginForm>) -> laravel:
     }
 }
 
-pub async fn register(
-    session: Session,
-    Valid(form): Valid<SignUpForm>,
-) -> laravel::Result<Redirect> {
+pub async fn register(session: Session, Valid(form): Valid<SignUpForm>) -> laravel::Result<Redirect> {
     let user = create!(User {
         name: form.name.trim(),
         email: &form.email,
@@ -182,15 +175,12 @@ pub async fn register(
     issue_verification_code(&user).await?;
     session.put("pending_verification_email", &user.email);
 
-    Ok(Redirect::to("/verifier-email")
-        .with("status", "Un code de vérification a été envoyé à votre adresse e-mail."))
+    Ok(Redirect::to("/verifier-email").with("status", "Un code de vérification a été envoyé à votre adresse e-mail."))
 }
 
 #[laravel::auth::page(verification_notice)]
 pub async fn show_verify_email(session: Session) -> Page {
-    let email = session
-        .get::<String>("pending_verification_email")
-        .unwrap_or_default();
+    let email = session.get::<String>("pending_verification_email").unwrap_or_default();
     inertia::render("VerifyEmail", props! { email })
 }
 
@@ -214,7 +204,10 @@ pub async fn verify_email(
         }
 
         let now = laravel::now();
-        update!(user { email_verified_at: Some(now) }).await?;
+        update!(user {
+            email_verified_at: Some(now)
+        })
+        .await?;
         cache::forget(&cache_key).await?;
     }
 
@@ -242,9 +235,7 @@ pub async fn verify_email(
     Ok(Redirect::to(destination).into_response())
 }
 
-pub async fn resend_verification(
-    Valid(form): Valid<ResendVerificationForm>,
-) -> laravel::Result<Redirect> {
+pub async fn resend_verification(Valid(form): Valid<ResendVerificationForm>) -> laravel::Result<Redirect> {
     if let Some(user) = User::first_where(User::email.eq(&form.email)).await?
         && !user.has_verified_email()
     {
@@ -254,20 +245,11 @@ pub async fn resend_verification(
     Ok(Redirect::back().with("status", "Nouveau code envoyé."))
 }
 
-pub async fn forgot_password(
-    Valid(form): Valid<ForgotPasswordForm>,
-) -> laravel::Result<Redirect> {
+pub async fn forgot_password(Valid(form): Valid<ForgotPasswordForm>) -> laravel::Result<Redirect> {
     if let Some(user) = User::first_where(User::email.eq(&form.email)).await? {
         let code = generate_otp_code();
         let hash = hash::make(&code).await?;
-        cache::put(
-            &reset_cache_key(&user.email),
-            CachedOtp {
-                hash: hash.0,
-            },
-            60.minutes(),
-        )
-        .await?;
+        cache::put(&reset_cache_key(&user.email), CachedOtp { hash: hash.0 }, 60.minutes()).await?;
 
         mail::to(&user)
             .queue(PasswordResetCodeMail {
@@ -293,8 +275,7 @@ pub async fn verify_email_link(verification: EmailVerification<User>) -> laravel
         Ok(user) => user,
         Err(error) => {
             if error.is::<InvalidSignature>() || error.is::<InvalidVerificationLink>() {
-                return Ok(Redirect::to("/verifier-email")
-                    .with("status", "Lien de vérification invalide ou expiré."));
+                return Ok(Redirect::to("/verifier-email").with("status", "Lien de vérification invalide ou expiré."));
             }
             return Err(error);
         }
@@ -311,9 +292,7 @@ pub async fn verify_email_link(verification: EmailVerification<User>) -> laravel
     Ok(Redirect::to(destination))
 }
 
-pub async fn reset_password(
-    Valid(form): Valid<ResetPasswordForm>,
-) -> laravel::Result<Redirect> {
+pub async fn reset_password(Valid(form): Valid<ResetPasswordForm>) -> laravel::Result<Redirect> {
     let cache_key = reset_cache_key(&form.email);
     let Some(cached): Option<CachedOtp> = cache::get(&cache_key).await? else {
         invalid!(code => "Code invalide ou expiré. Vérifiez le code reçu par e-mail.");
@@ -328,7 +307,10 @@ pub async fn reset_password(
     };
 
     let user_id = user.id;
-    update!(user { password: &form.password }).await?;
+    update!(user {
+        password: &form.password
+    })
+    .await?;
     db::query!("DELETE FROM public.sessions WHERE user_id = {user_id}")
         .delete()
         .await?;
@@ -358,10 +340,7 @@ pub async fn google_redirect(Params(provider): Params<Provider>) -> laravel::Res
     social::redirect(provider)
 }
 
-pub async fn google_callback(
-    Params(provider): Params<Provider>,
-    auth: Auth<User>,
-) -> laravel::Result<Redirect> {
+pub async fn google_callback(Params(provider): Params<Provider>, auth: Auth<User>) -> laravel::Result<Redirect> {
     if provider != Provider::GOOGLE {
         return Err(laravel::abort(404));
     }
@@ -375,8 +354,7 @@ pub async fn google_callback(
     };
 
     let Some(user) = find_or_create_google_user(&profile).await? else {
-        return Ok(Redirect::to("/auth")
-            .with("status", "Adresse e-mail Google non vérifiée."));
+        return Ok(Redirect::to("/auth").with("status", "Adresse e-mail Google non vérifiée."));
     };
 
     user.ensure_clinic_profile().await?;
@@ -400,13 +378,7 @@ pub async fn claim_link(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<ClaimLinkForm>,
 ) -> laravel::Result<Response> {
-    let ok = claim_client_link_token(
-        user.id,
-        &form.token,
-        form.full_name.as_deref(),
-        form.phone.as_deref(),
-    )
-    .await?;
+    let ok = claim_client_link_token(user.id, &form.token, form.full_name.as_deref(), form.phone.as_deref()).await?;
 
     if ok {
         Ok(Json(json!({ "ok": true })).into_response())
@@ -419,10 +391,7 @@ pub async fn claim_link(
     }
 }
 
-pub fn issue_client_link_token(
-    client_id: Uuid,
-    appointment_id: Uuid,
-) -> laravel::Result<String> {
+pub fn issue_client_link_token(client_id: Uuid, appointment_id: Uuid) -> laravel::Result<String> {
     let expires_at = laravel::now().timestamp().as_second() + 24 * 60 * 60;
     crypt::encrypt(PendingClientLink {
         client_id,
@@ -455,23 +424,19 @@ pub async fn claim_client_link_token(
     let appt_id = payload.appointment_id;
     let cid = payload.client_id;
 
-    let appt_client = db::query!(
-        "SELECT clinic_private.get_appointment_client_id({appt_id}) AS client_id"
-    )
-    .scalar::<Option<Uuid>>()
-    .await?
-    .flatten();
+    let appt_client = db::query!("SELECT clinic_private.get_appointment_client_id({appt_id}) AS client_id")
+        .scalar::<Option<Uuid>>()
+        .await?
+        .flatten();
 
     if appt_client != Some(cid) {
         return Ok(false);
     }
 
-    let allowed = db::query!(
-        "SELECT clinic_private.client_link_allowed({cid}) AS allowed"
-    )
-    .scalar::<bool>()
-    .await?
-    .unwrap_or(false);
+    let allowed = db::query!("SELECT clinic_private.client_link_allowed({cid}) AS allowed")
+        .scalar::<bool>()
+        .await?
+        .unwrap_or(false);
 
     if !allowed {
         return Ok(false);
@@ -479,20 +444,16 @@ pub async fn claim_client_link_token(
 
     let name_arg = full_name.unwrap_or("").trim().to_owned();
     let phone_arg = phone.unwrap_or("").trim().to_owned();
-    db::query!(
-        "SELECT clinic_private.claim_client_link({user_id}, {cid}, {name_arg}, {phone_arg})"
-    )
-    .select_one()
-    .await?;
+    db::query!("SELECT clinic_private.claim_client_link({user_id}, {cid}, {name_arg}, {phone_arg})")
+        .select_one()
+        .await?;
 
     Ok(true)
 }
 
 async fn find_or_create_google_user(profile: &social::User) -> laravel::Result<Option<User>> {
-    if let Some(linked) = User::first_where(
-        User::provider.eq(&profile.provider) & User::provider_id.eq(&profile.id),
-    )
-    .await?
+    if let Some(linked) =
+        User::first_where(User::provider.eq(&profile.provider) & User::provider_id.eq(&profile.id)).await?
     {
         return Ok(Some(linked));
     }
@@ -546,9 +507,7 @@ async fn issue_verification_code(user: &User) -> laravel::Result<()> {
     let hash = hash::make(&code).await?;
     cache::put(
         &verification_cache_key(&user.email),
-        CachedOtp {
-            hash: hash.0,
-        },
+        CachedOtp { hash: hash.0 },
         60.minutes(),
     )
     .await?;

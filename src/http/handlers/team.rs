@@ -71,8 +71,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     let assignments = db::query!("SELECT user_id, representation_id FROM public.representation_staff")
         .select()
         .await?;
-    let mut assigned_by_user: std::collections::HashMap<Uuid, Vec<Uuid>> =
-        std::collections::HashMap::new();
+    let mut assigned_by_user: std::collections::HashMap<Uuid, Vec<Uuid>> = std::collections::HashMap::new();
     for row in assignments {
         let uid: Uuid = row.try_get("user_id")?;
         let rid: Uuid = row.try_get("representation_id")?;
@@ -137,14 +136,12 @@ pub async fn store(
         Vec::new()
     };
 
-    if !selected_locations.is_empty() {
-        let known = staff_locations(&actor, true).await?;
-        if selected_locations
-            .iter()
-            .any(|id| !known.iter().any(|l| l.id == *id))
-        {
-            invalid!(representation_ids => "Cabinet invalide.");
-        }
+    let known = staff_locations(&actor, true).await?;
+    if form.role == StaffRole::Secretaire && known.len() > 1 && selected_locations.is_empty() {
+        invalid!(representation_ids => "Affectez au moins un cabinet à cette secrétaire.");
+    }
+    if !selected_locations.is_empty() && selected_locations.iter().any(|id| !known.iter().any(|l| l.id == *id)) {
+        invalid!(representation_ids => "Cabinet invalide.");
     }
 
     db::transaction(async |tx| {
@@ -272,12 +269,9 @@ pub async fn update_password(
         db::query!(tx, "SELECT set_config('app.user_id', {actor_id}, true)")
             .select_one()
             .await?;
-        db::query!(
-            tx,
-            "SELECT clinic_private.set_password({member_id}, {hash})"
-        )
-        .select_one()
-        .await?;
+        db::query!(tx, "SELECT clinic_private.set_password({member_id}, {hash})")
+            .select_one()
+            .await?;
         Ok(())
     })
     .await?;

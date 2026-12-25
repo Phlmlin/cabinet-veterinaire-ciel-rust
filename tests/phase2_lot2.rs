@@ -4,9 +4,7 @@ use laravel::str::Uuid;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn dashboard_aggregates_clinic_metrics_for_staff_only(
-    app: Application,
-) -> laravel::Result<()> {
+async fn dashboard_aggregates_clinic_metrics_for_staff_only(app: Application) -> laravel::Result<()> {
     let client = User::factory().clinic_client().create().await?;
     let secretary = User::factory().secretary().create().await?;
 
@@ -53,10 +51,7 @@ async fn dashboard_aggregates_clinic_metrics_for_staff_only(
         .insert()
         .await?;
 
-    app.get("/tableau-de-bord")
-        .acting_as(&client)
-        .await
-        .assert_forbidden();
+    app.get("/tableau-de-bord").acting_as(&client).await.assert_forbidden();
 
     app.get("/tableau-de-bord")
         .acting_as(&secretary)
@@ -72,9 +67,7 @@ async fn dashboard_aggregates_clinic_metrics_for_staff_only(
 }
 
 #[laravel::test]
-async fn agenda_staff_booking_with_vaccination_status_update_and_relink(
-    app: Application,
-) -> laravel::Result<()> {
+async fn agenda_staff_booking_with_vaccination_status_update_and_relink(app: Application) -> laravel::Result<()> {
     let secretary = User::factory().secretary().create().await?;
 
     // Validation refuse un client manquant sans écriture partielle.
@@ -155,9 +148,7 @@ async fn agenda_staff_booking_with_vaccination_status_update_and_relink(
 }
 
 #[laravel::test]
-async fn clients_animals_consultations_prescriptions_and_motivated_deletions(
-    app: Application,
-) -> laravel::Result<()> {
+async fn clients_animals_consultations_prescriptions_and_motivated_deletions(app: Application) -> laravel::Result<()> {
     let client_user = User::factory().clinic_client().create().await?;
     let secretary = User::factory().secretary().create().await?;
     let admin = User::factory().admin().create().await?;
@@ -311,9 +302,7 @@ async fn clients_animals_consultations_prescriptions_and_motivated_deletions(
 }
 
 #[laravel::test]
-async fn vaccine_alerts_filter_windows_work_accurately(
-    app: Application,
-) -> laravel::Result<()> {
+async fn vaccine_alerts_filter_windows_work_accurately(app: Application) -> laravel::Result<()> {
     let secretary = User::factory().secretary().create().await?;
     let today = laravel::now().in_tz("Africa/Libreville")?.date();
 
@@ -325,7 +314,14 @@ async fn vaccine_alerts_filter_windows_work_accurately(
     })
     .await?;
 
-    let offsets = [(-3, "Rage"), (0, "Carré"), (1, "Parvovirose"), (3, "Typhus"), (7, "Coryza"), (21, "Leucose")];
+    let offsets = [
+        (-3, "Rage"),
+        (0, "Carré"),
+        (1, "Parvovirose"),
+        (3, "Typhus"),
+        (7, "Coryza"),
+        (21, "Leucose"),
+    ];
     for (offset, label) in offsets {
         let due = if offset < 0 {
             today.checked_sub((-offset).days()).unwrap()
@@ -379,7 +375,25 @@ async fn vaccine_alerts_filter_windows_work_accurately(
         .acting_as(&secretary)
         .await
         .assert_inertia()
-        .has_count("reminders", 6);
+        .has_count("reminders", 6)
+        .has_count("recordedVaccinations", 6);
+
+    app.post("/vaccins")
+        .acting_as(&secretary)
+        .json(json!({
+            "animal_id": animal.id,
+            "vaccine": "SansRappelTest",
+            "given_on": today.to_string(),
+            "notes": "Injection sans rappel"
+        }))
+        .await
+        .assert_created();
+
+    let res = app.get("/vaccins?filter=d7").acting_as(&secretary).await;
+    res.assert_see("SansRappelTest");
+    res.assert_inertia()
+        .has_count("reminders", 5)
+        .has_count("recordedVaccinations", 7);
 
     // Vérifier qu'une référence inutilisée de ContractRequest n'est pas gardée.
     let _ = std::any::type_name::<ContractRequest>();

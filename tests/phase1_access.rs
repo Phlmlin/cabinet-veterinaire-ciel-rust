@@ -27,44 +27,20 @@ async fn role_access_matrix_across_routes(app: Application) -> laravel::Result<(
         .acting_as(&client_a)
         .await
         .assert_forbidden();
-    app.get("/equipe")
-        .acting_as(&client_a)
-        .await
-        .assert_forbidden();
-    app.get("/journal")
-        .acting_as(&client_a)
-        .await
-        .assert_forbidden();
-    app.get("/parametres")
-        .acting_as(&client_a)
-        .await
-        .assert_forbidden();
+    app.get("/equipe").acting_as(&client_a).await.assert_forbidden();
+    app.get("/journal").acting_as(&client_a).await.assert_forbidden();
+    app.get("/parametres").acting_as(&client_a).await.assert_forbidden();
 
     // Secretary (staff, non-admin)
     app.get("/portail").acting_as(&secretary).await.assert_ok();
-    app.get("/tableau-de-bord")
-        .acting_as(&secretary)
-        .await
-        .assert_ok();
-    app.get("/equipe")
-        .acting_as(&secretary)
-        .await
-        .assert_forbidden();
-    app.get("/journal")
-        .acting_as(&secretary)
-        .await
-        .assert_forbidden();
-    app.get("/parametres")
-        .acting_as(&secretary)
-        .await
-        .assert_forbidden();
+    app.get("/tableau-de-bord").acting_as(&secretary).await.assert_ok();
+    app.get("/equipe").acting_as(&secretary).await.assert_forbidden();
+    app.get("/journal").acting_as(&secretary).await.assert_forbidden();
+    app.get("/parametres").acting_as(&secretary).await.assert_forbidden();
 
     // Admin
     app.get("/portail").acting_as(&admin).await.assert_ok();
-    app.get("/tableau-de-bord")
-        .acting_as(&admin)
-        .await
-        .assert_ok();
+    app.get("/tableau-de-bord").acting_as(&admin).await.assert_ok();
     app.get("/equipe")
         .acting_as(&admin)
         .await
@@ -88,9 +64,7 @@ async fn role_access_matrix_across_routes(app: Application) -> laravel::Result<(
 }
 
 #[laravel::test]
-async fn client_invoice_ownership_is_isolated_between_clients(
-    app: Application,
-) -> laravel::Result<()> {
+async fn client_invoice_ownership_is_isolated_between_clients(app: Application) -> laravel::Result<()> {
     let user_a = User::factory().clinic_client().create().await?;
     let user_b = User::factory().clinic_client().create().await?;
     let secretary = User::factory().secretary().create().await?;
@@ -192,9 +166,7 @@ async fn account_profile_validates_gabon_phone_ignores_forged_fields_and_updates
 }
 
 #[laravel::test]
-async fn admin_team_management_enforces_last_admin_guard_and_staff_lifecycle(
-    app: Application,
-) -> laravel::Result<()> {
+async fn admin_team_management_enforces_last_admin_guard_and_staff_lifecycle(app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
 
     // Cannot demote or deactivate the sole remaining admin.
@@ -269,9 +241,7 @@ async fn admin_team_management_enforces_last_admin_guard_and_staff_lifecycle(
 }
 
 #[laravel::test]
-async fn private_contracts_endpoint_enforces_staff_auth_path_mime_and_headers(
-    app: Application,
-) -> laravel::Result<()> {
+async fn private_contracts_endpoint_enforces_staff_auth_path_mime_and_headers(app: Application) -> laravel::Result<()> {
     let client = User::factory().clinic_client().create().await?;
     let secretary = User::factory().secretary().create().await?;
     let emp_id = "11111111-1111-4111-8111-111111111111";

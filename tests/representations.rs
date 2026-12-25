@@ -100,5 +100,26 @@ async fn port_gentil_bookings_and_staff_access_are_separate_from_owendo(app: App
         .await
         .json();
     assert!(original[0]["remaining"].as_i64().unwrap() > 0);
+
+    // Quand plusieurs cabinets existent, la création d'une secrétaire via /equipe exige au moins un cabinet.
+    app.post("/equipe")
+        .acting_as(&admin)
+        .json(json!({
+            "full_name": "Secretaire Sans Cabinet",
+            "email": "sans-cabinet@example.test",
+            "password": "staff-password-1",
+            "role": "secretaire"
+        }))
+        .await
+        .assert_invalid(&["representation_ids"]);
+
+    // Changer de cabinet conserve la rubrique courante au lieu de renvoyer systématiquement au tableau de bord.
+    app.post("/representation-active")
+        .acting_as(&admin)
+        .header("referer", "http://localhost:8000/vaccins")
+        .json(json!({ "location": owendo }))
+        .await
+        .assert_redirect_to("/vaccins");
+
     Ok(())
 }

@@ -121,10 +121,7 @@ pub async fn index(
     ))
 }
 
-pub async fn show(
-    Authenticated(user): Authenticated<User>,
-    client: Client,
-) -> laravel::Result<Page> {
+pub async fn show(Authenticated(user): Authenticated<User>, client: Client) -> laravel::Result<Page> {
     user.authorize(UserPolicy::access_backoffice, ()).await?;
 
     let cid = client.id;
@@ -192,20 +189,18 @@ pub async fn show(
     .collect::<laravel::Result<Vec<_>>>()?;
 
     let linked_profile = if let Some(pid) = client.profile_id {
-        db::query!(
-            "SELECT id, full_name, email, is_active FROM profiles WHERE id = {pid}"
-        )
-        .select_one()
-        .await?
-        .map(|r| -> laravel::Result<serde_json::Value> {
-            Ok(json!({
-                "id": r.try_get::<Uuid>("id")?,
-                "full_name": r.try_get::<String>("full_name")?,
-                "email": r.try_get::<Option<String>>("email")?,
-                "is_active": r.try_get::<bool>("is_active")?,
-            }))
-        })
-        .transpose()?
+        db::query!("SELECT id, full_name, email, is_active FROM profiles WHERE id = {pid}")
+            .select_one()
+            .await?
+            .map(|r| -> laravel::Result<serde_json::Value> {
+                Ok(json!({
+                    "id": r.try_get::<Uuid>("id")?,
+                    "full_name": r.try_get::<String>("full_name")?,
+                    "email": r.try_get::<Option<String>>("email")?,
+                    "is_active": r.try_get::<bool>("is_active")?,
+                }))
+            })
+            .transpose()?
     } else {
         None
     };
@@ -441,12 +436,9 @@ pub async fn destroy(
         db::query!(tx, "SELECT set_config('app.user_id', {actor_id}, true)")
             .select_one()
             .await?;
-        db::query!(
-            tx,
-            "SELECT public.delete_client({cid}, {reason}) AS impact"
-        )
-        .scalar::<serde_json::Value>()
-        .await
+        db::query!(tx, "SELECT public.delete_client({cid}, {reason}) AS impact")
+            .scalar::<serde_json::Value>()
+            .await
     })
     .await?
     .unwrap_or(json!({}));

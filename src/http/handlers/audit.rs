@@ -21,10 +21,7 @@ pub struct AuditQuery {
     pub q: String,
 }
 
-pub async fn index(
-    Authenticated(user): Authenticated<User>,
-    Query(query): Query<AuditQuery>,
-) -> laravel::Result<Page> {
+pub async fn index(Authenticated(user): Authenticated<User>, Query(query): Query<AuditQuery>) -> laravel::Result<Page> {
     user.authorize(UserPolicy::view_audit, ()).await?;
 
     let today = laravel::now().in_tz("Africa/Libreville")?.date();
@@ -71,21 +68,16 @@ pub async fn index(
             || item["action"]
                 .as_str()
                 .is_some_and(|s| s.to_lowercase().contains(&q_filter))
-            || item["summary"]
-                .to_string()
-                .to_lowercase()
-                .contains(&q_filter)
+            || item["summary"].to_string().to_lowercase().contains(&q_filter)
     })
     .collect();
 
-    let actions: Vec<String> = db::query!(
-        "SELECT DISTINCT action FROM public.audit_logs ORDER BY action ASC"
-    )
-    .select()
-    .await?
-    .into_iter()
-    .map(|r| r.try_get::<String>("action"))
-    .collect::<Result<Vec<_>, _>>()?;
+    let actions: Vec<String> = db::query!("SELECT DISTINCT action FROM public.audit_logs ORDER BY action ASC")
+        .select()
+        .await?
+        .into_iter()
+        .map(|r| r.try_get::<String>("action"))
+        .collect::<Result<Vec<_>, _>>()?;
 
     Ok(inertia::render(
         "Audit",

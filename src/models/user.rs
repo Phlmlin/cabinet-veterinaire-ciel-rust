@@ -58,10 +58,7 @@ impl User {
     }
 
     pub async fn is_active(&self) -> laravel::Result<bool> {
-        Ok(self
-            .clinic_profile()
-            .await?
-            .is_some_and(|profile| profile.is_active))
+        Ok(self.clinic_profile().await?.is_some_and(|profile| profile.is_active))
     }
 
     pub async fn has_role(&self, role: AppRole) -> laravel::Result<bool> {
@@ -208,11 +205,9 @@ impl UserFactory {
                 AppRole::Client => "client",
             };
             if role != AppRole::Client {
-                db::query!(
-                    "UPDATE public.user_roles SET role = {role_str}::public.app_role WHERE user_id = {id}"
-                )
-                .update()
-                .await?;
+                db::query!("UPDATE public.user_roles SET role = {role_str}::public.app_role WHERE user_id = {id}")
+                    .update()
+                    .await?;
             }
             if !active {
                 db::query!("UPDATE public.profiles SET is_active = false WHERE id = {id}")

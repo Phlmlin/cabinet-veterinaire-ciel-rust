@@ -35,6 +35,30 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     Ok(inertia::render("Representations", props! {locations, members}))
 }
 
+async fn ensure_default_opening_hours(representation_id: Uuid) -> laravel::Result<()> {
+    let has_hours =
+        db::query!("SELECT EXISTS(SELECT 1 FROM public.opening_hours WHERE representation_id = {representation_id})")
+            .scalar::<bool>()
+            .await?;
+    if has_hours == Some(true) {
+        return Ok(());
+    }
+    db::query!(
+        "INSERT INTO public.opening_hours (representation_id, weekday, is_open, opens_at, closes_at, slot_minutes, capacity) VALUES
+         ({representation_id}, 1, true, '08:00', '17:00', 30, 2),
+         ({representation_id}, 2, true, '08:00', '17:00', 30, 2),
+         ({representation_id}, 3, true, '08:00', '17:00', 30, 2),
+         ({representation_id}, 4, true, '08:00', '17:00', 30, 2),
+         ({representation_id}, 5, true, '08:00', '17:00', 30, 2),
+         ({representation_id}, 6, true, '09:00', '16:00', 30, 2),
+         ({representation_id}, 0, false, '08:00', '17:00', 30, 1)
+         ON CONFLICT (representation_id, weekday, opens_at) DO NOTHING"
+    )
+    .statement()
+    .await?;
+    Ok(())
+}
+
 pub async fn store(Valid(form): Valid<LocationInput>) -> laravel::Result<Redirect> {
     let LocationInput {
         name,
@@ -50,8 +74,11 @@ pub async fn store(Valid(form): Valid<LocationInput>) -> laravel::Result<Redirec
     )
     .scalar::<Uuid>()
     .await?;
-    if inserted.is_none() {
+    let Some(id) = inserted else {
         invalid!(name => "Ce nom est déjà utilisé.");
+    };
+    if booking_open {
+        ensure_default_opening_hours(id).await?;
     }
     Ok(Redirect::back().with("status", "Cabinet créé."))
 }
@@ -77,6 +104,9 @@ pub async fn update(location: Representation, Valid(form): Valid<LocationInput>)
             invalid!(name => "Ce nom est déjà utilisé.");
         }
         return Err(err);
+    }
+    if booking_open {
+        ensure_default_opening_hours(id).await?;
     }
     Ok(Redirect::back().with("status", "Cabinet mis à jour."))
 }
@@ -117,6 +147,41 @@ pub struct Selection {
     pub location: Option<Uuid>,
 }
 
+fn branch_switch_destination(referer: Option<&str>) -> &'static str {
+    let Some(raw) = referer else {
+        return "/tableau-de-bord";
+    };
+    let path = raw
+        .split_once("://")
+        .and_then(|(_, rest)| rest.split_once('/').map(|(_, p)| p))
+        .unwrap_or_else(|| raw.trim_start_matches('/'));
+    let clean = format!("/{}", path.split(['?', '#']).next().unwrap_or(""));
+    match clean.as_str() {
+        "/tableau-de-bord" => "/tableau-de-bord",
+        "/agenda" => "/agenda",
+        "/disponibilites" => "/disponibilites",
+        "/clients" => "/clients",
+        "/animaux" => "/animaux",
+        "/vaccins" => "/vaccins",
+        "/contrats" => "/contrats",
+        "/factures" => "/factures",
+        "/caisse" => "/caisse",
+        "/stock" => "/stock",
+        "/achats" => "/achats",
+        "/rapports" => "/rapports",
+        "/employes" => "/employes",
+        "/representations" => "/representations",
+        "/equipe" => "/equipe",
+        "/journal" => "/journal",
+        "/parametres" => "/parametres",
+        p if p.starts_with("/clients/") => "/clients",
+        p if p.starts_with("/animaux/") => "/animaux",
+        p if p.starts_with("/factures/") => "/factures",
+        p if p.starts_with("/employes/") => "/employes",
+        _ => "/tableau-de-bord",
+    }
+}
+
 pub async fn select(
     Authenticated(user): Authenticated<User>,
     input: ValidRequest<Selection>,
@@ -135,5 +200,6 @@ pub async fn select(
         }
         _ => return Err(laravel::abort(403)),
     }
-    Ok(Redirect::to("/tableau-de-bord"))
+    let destination = branch_switch_destination(request.header("referer"));
+    Ok(Redirect::to(destination))
 }

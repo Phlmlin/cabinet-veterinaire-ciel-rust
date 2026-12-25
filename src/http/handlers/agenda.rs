@@ -8,8 +8,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::models::{
-    Appointment, AppointmentPolicy, AppointmentStatus, Client, OpeningHour, ScheduleException, User,
-    UserPolicy,
+    Appointment, AppointmentPolicy, AppointmentStatus, Client, OpeningHour, ScheduleException, User, UserPolicy,
 };
 use crate::rules::{GabonPhone, HhmmTime, IsoDate};
 
@@ -200,21 +199,19 @@ pub async fn index(
 
     let clients = Client::query().order_by(Client::full_name).get().await?;
 
-    let animals = db::query!(
-        "SELECT id, client_id, name, species FROM animals ORDER BY name"
-    )
-    .select()
-    .await?
-    .into_iter()
-    .map(|r| -> laravel::Result<serde_json::Value> {
-        Ok(json!({
-            "id": r.try_get::<Uuid>("id")?,
-            "client_id": r.try_get::<Uuid>("client_id")?,
-            "name": r.try_get::<String>("name")?,
-            "species": r.try_get::<String>("species")?,
-        }))
-    })
-    .collect::<laravel::Result<Vec<_>>>()?;
+    let animals = db::query!("SELECT id, client_id, name, species FROM animals ORDER BY name")
+        .select()
+        .await?
+        .into_iter()
+        .map(|r| -> laravel::Result<serde_json::Value> {
+            Ok(json!({
+                "id": r.try_get::<Uuid>("id")?,
+                "client_id": r.try_get::<Uuid>("client_id")?,
+                "name": r.try_get::<String>("name")?,
+                "species": r.try_get::<String>("species")?,
+            }))
+        })
+        .collect::<laravel::Result<Vec<_>>>()?;
 
     Ok(inertia::render(
         "Agenda",
@@ -249,16 +246,8 @@ pub async fn store(
         invalid!(animal_id => "Sélectionnez ou créez un animal pour enregistrer le vaccin.");
     }
 
-    let date: Date = form
-        .scheduled_date
-        .trim()
-        .parse()
-        .map_err(|_| laravel::abort(422))?;
-    let time: Time = form
-        .scheduled_time
-        .trim()
-        .parse()
-        .map_err(|_| laravel::abort(422))?;
+    let date: Date = form.scheduled_date.trim().parse().map_err(|_| laravel::abort(422))?;
+    let time: Time = form.scheduled_time.trim().parse().map_err(|_| laravel::abort(422))?;
     let actor_id = user.id.to_string();
     let client_id = form.client_id;
     let client_json = serde_json::to_value(form.client).unwrap_or(serde_json::Value::Null);
@@ -291,9 +280,7 @@ pub async fn store(
     if request.wants_json() {
         Ok((StatusCode::CREATED, Json(created)).into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Rendez-vous créé.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Rendez-vous créé.").into_response())
     }
 }
 
@@ -308,7 +295,9 @@ pub async fn update(
     let appt_id = appointment.id;
     if let Some(id) = form.assigned_to {
         let eligible = db::query!("SELECT EXISTS(SELECT 1 FROM profiles p JOIN public.user_roles r ON r.user_id=p.id WHERE p.id={id} AND p.is_active AND r.role IN ('admin','secretaire'))").scalar::<bool>().await?;
-        if eligible != Some(true) { invalid!(assigned_to => "Choisissez un membre de ce cabinet."); }
+        if eligible != Some(true) {
+            invalid!(assigned_to => "Choisissez un membre de ce cabinet.");
+        }
     }
     let prev_status = appointment_status_str(appointment.status);
     let prev_date = appointment.scheduled_date;
@@ -328,15 +317,9 @@ pub async fn update(
         Some(ref t) => t.trim().parse().map_err(|_| laravel::abort(422))?,
         None => appointment.scheduled_time,
     };
-    let next_reason = form
-        .reason
-        .map(|s| s.trim().to_owned())
-        .or(appointment.reason);
+    let next_reason = form.reason.map(|s| s.trim().to_owned()).or(appointment.reason);
     let next_emergency = form.is_emergency.unwrap_or(appointment.is_emergency);
-    let next_notes = form
-        .notes
-        .map(|s| s.trim().to_owned())
-        .or(appointment.notes);
+    let next_notes = form.notes.map(|s| s.trim().to_owned()).or(appointment.notes);
     let next_cancel_reason = if next_status_enum == AppointmentStatus::Annule {
         form.cancellation_reason
             .map(|s| s.trim().to_owned())

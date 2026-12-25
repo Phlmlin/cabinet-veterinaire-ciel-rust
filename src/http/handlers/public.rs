@@ -117,10 +117,7 @@ pub fn is_plausible_email(email: &str) -> bool {
     let Some((local, domain)) = email.split_once('@') else {
         return false;
     };
-    !local.is_empty()
-        && !domain.is_empty()
-        && domain.contains('.')
-        && !email.chars().any(char::is_whitespace)
+    !local.is_empty() && !domain.is_empty() && domain.contains('.') && !email.chars().any(char::is_whitespace)
 }
 
 async fn load_opening_hours() -> laravel::Result<Vec<OpeningHour>> {
@@ -139,17 +136,26 @@ pub async fn home() -> laravel::Result<Page> {
 
 pub async fn services() -> laravel::Result<Page> {
     let opening_hours = load_opening_hours().await?;
-    Ok(inertia::render("Public/Services", props! { openingHours => opening_hours }))
+    Ok(inertia::render(
+        "Public/Services",
+        props! { openingHours => opening_hours },
+    ))
 }
 
 pub async fn about() -> laravel::Result<Page> {
     let opening_hours = load_opening_hours().await?;
-    Ok(inertia::render("Public/About", props! { openingHours => opening_hours }))
+    Ok(inertia::render(
+        "Public/About",
+        props! { openingHours => opening_hours },
+    ))
 }
 
 pub async fn contact() -> laravel::Result<Page> {
     let opening_hours = load_opening_hours().await?;
-    Ok(inertia::render("Public/Contact", props! { openingHours => opening_hours }))
+    Ok(inertia::render(
+        "Public/Contact",
+        props! { openingHours => opening_hours },
+    ))
 }
 
 pub async fn legal() -> Page {
@@ -158,7 +164,10 @@ pub async fn legal() -> Page {
 
 pub async fn booking_show() -> laravel::Result<Page> {
     let opening_hours = load_opening_hours().await?;
-    Ok(inertia::render("Public/Booking", props! { openingHours => opening_hours }))
+    Ok(inertia::render(
+        "Public/Booking",
+        props! { openingHours => opening_hours },
+    ))
 }
 
 pub async fn available_slots(Query(query): Query<SlotsQuery>) -> laravel::Result<Response> {
@@ -170,7 +179,16 @@ pub async fn available_slots(Query(query): Query<SlotsQuery>) -> laravel::Result
     let rows = db::query!(
         "SELECT slot_time::text AS slot_time, remaining
          FROM public.branch_slots({location}, {date})"
-    ).select().await.map_err(|err| if err.to_string().contains("REPRESENTATION_INDISPONIBLE") { laravel::abort(422) } else { err })?;
+    )
+    .select()
+    .await
+    .map_err(|err| {
+        if err.to_string().contains("REPRESENTATION_INDISPONIBLE") {
+            laravel::abort(422)
+        } else {
+            err
+        }
+    })?;
 
     let mut slots = Vec::with_capacity(rows.len());
     for row in rows {
@@ -183,9 +201,7 @@ pub async fn available_slots(Query(query): Query<SlotsQuery>) -> laravel::Result
     Ok(Json(slots).into_response())
 }
 
-pub async fn availability_range(
-    Query(query): Query<AvailabilityRangeQuery>,
-) -> laravel::Result<Response> {
+pub async fn availability_range(Query(query): Query<AvailabilityRangeQuery>) -> laravel::Result<Response> {
     let Ok(from_date) = query.from.trim().parse::<Date>() else {
         return Err(laravel::abort(400));
     };
@@ -225,9 +241,7 @@ pub async fn availability_range(
     Ok(Json(days).into_response())
 }
 
-pub async fn booking_store(
-    input: ValidRequest<PublicBookingForm>,
-) -> laravel::Result<Response> {
+pub async fn booking_store(input: ValidRequest<PublicBookingForm>) -> laravel::Result<Response> {
     let (form, request) = input.into_parts();
     if form.website.as_deref().is_some_and(|w| !w.trim().is_empty()) {
         return if request.wants_json() {
@@ -244,16 +258,8 @@ pub async fn booking_store(
         invalid!(email => "Adresse e-mail invalide.");
     }
 
-    let date: Date = form
-        .date
-        .trim()
-        .parse()
-        .map_err(|_| laravel::abort(422))?;
-    let time: Time = form
-        .time
-        .trim()
-        .parse()
-        .map_err(|_| laravel::abort(422))?;
+    let date: Date = form.date.trim().parse().map_err(|_| laravel::abort(422))?;
+    let time: Time = form.time.trim().parse().map_err(|_| laravel::abort(422))?;
 
     let full_name = form.full_name.trim().to_owned();
     let phone = form.phone.trim().to_owned();
@@ -314,13 +320,10 @@ pub async fn booking_store(
         .flatten();
 
         let link_token = if let Some(cid) = client_id {
-            let allowed = db::query!(
-                tx,
-                "SELECT clinic_private.client_link_allowed({cid}) AS allowed"
-            )
-            .scalar::<bool>()
-            .await?
-            .unwrap_or(false);
+            let allowed = db::query!(tx, "SELECT clinic_private.client_link_allowed({cid}) AS allowed")
+                .scalar::<bool>()
+                .await?
+                .unwrap_or(false);
             if allowed {
                 Some(issue_client_link_token(cid, appointment_id)?)
             } else {
@@ -424,7 +427,10 @@ pub async fn booking_store(
                     .into_response())
             } else {
                 Ok(Redirect::back()
-                    .with("status", "Demande de rendez-vous enregistrée. À confirmer par le cabinet.")
+                    .with(
+                        "status",
+                        "Demande de rendez-vous enregistrée. À confirmer par le cabinet.",
+                    )
                     .into_response())
             }
         }
@@ -435,9 +441,7 @@ pub async fn contracts_show() -> Page {
     inertia::render("Public/FollowUpContracts", props! {})
 }
 
-pub async fn contracts_store(
-    input: ValidRequest<PublicContractForm>,
-) -> laravel::Result<Response> {
+pub async fn contracts_store(input: ValidRequest<PublicContractForm>) -> laravel::Result<Response> {
     let (form, request) = input.into_parts();
     if form.website.as_deref().is_some_and(|w| !w.trim().is_empty()) {
         return if request.wants_json() {

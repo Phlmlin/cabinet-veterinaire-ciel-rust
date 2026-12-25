@@ -7,9 +7,7 @@ use laravel::validation::{ValidRequest, invalid};
 use serde::Serialize;
 use serde_json::json;
 
-use crate::models::{
-    InventoryPolicy, PoStatus, PurchaseOrder, PurchaseOrderPolicy, Supplier, User, UserPolicy,
-};
+use crate::models::{InventoryPolicy, PoStatus, PurchaseOrder, PurchaseOrderPolicy, Supplier, User, UserPolicy};
 use crate::rules::IsoDate;
 
 #[laravel::input]
@@ -129,21 +127,19 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     }
 
     let suppliers = Supplier::query().order_by(Supplier::name).get().await?;
-    let products = db::query!(
-        "SELECT id, name, unit, purchase_price_xaf FROM products ORDER BY name ASC"
-    )
-    .select()
-    .await?
-    .into_iter()
-    .map(|r| -> laravel::Result<serde_json::Value> {
-        Ok(json!({
-            "id": r.try_get::<Uuid>("id")?,
-            "name": r.try_get::<String>("name")?,
-            "unit": r.try_get::<String>("unit")?,
-            "purchase_price_xaf": if is_admin { Some(r.try_get::<i64>("purchase_price_xaf")?) } else { None },
-        }))
-    })
-    .collect::<laravel::Result<Vec<_>>>()?;
+    let products = db::query!("SELECT id, name, unit, purchase_price_xaf FROM products ORDER BY name ASC")
+        .select()
+        .await?
+        .into_iter()
+        .map(|r| -> laravel::Result<serde_json::Value> {
+            Ok(json!({
+                "id": r.try_get::<Uuid>("id")?,
+                "name": r.try_get::<String>("name")?,
+                "unit": r.try_get::<String>("unit")?,
+                "purchase_price_xaf": if is_admin { Some(r.try_get::<i64>("purchase_price_xaf")?) } else { None },
+            }))
+        })
+        .collect::<laravel::Result<Vec<_>>>()?;
 
     Ok(inertia::render(
         "Purchases",
@@ -271,13 +267,10 @@ pub async fn store_order(
             .await?;
         }
 
-        let row = db::query!(
-            tx,
-            "SELECT number, total_xaf FROM purchase_orders WHERE id = {po_id}"
-        )
-        .select_one()
-        .await?
-        .or_abort(500)?;
+        let row = db::query!(tx, "SELECT number, total_xaf FROM purchase_orders WHERE id = {po_id}")
+            .select_one()
+            .await?
+            .or_abort(500)?;
 
         Ok((
             po_id,
@@ -294,9 +287,7 @@ pub async fn store_order(
         )
             .into_response())
     } else {
-        Ok(Redirect::back()
-            .with("status", "Bon de commande créé.")
-            .into_response())
+        Ok(Redirect::back().with("status", "Bon de commande créé.").into_response())
     }
 }
 

@@ -63,11 +63,7 @@ fn ensure_client_line<'a>(
     quartier: Option<&str>,
     contract: Option<&str>,
 ) -> &'a mut DraftClientLine {
-    let clean_name = name
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .unwrap_or("—")
-        .to_owned();
+    let clean_name = name.map(str::trim).filter(|s| !s.is_empty()).unwrap_or("—").to_owned();
     let clean_phone = phone.unwrap_or("").trim().to_owned();
     let key = match id {
         Some(cid) => cid.to_string(),
@@ -443,7 +439,8 @@ pub async fn export_csv(
 
     let report = compute_reports(&query.from, &query.to).await?;
 
-    let mut out = String::from("\u{FEFF}Client;Téléphone;Quartier;Contrat;Animaux;Facturé (XAF);Payé (XAF);Reste dû (XAF)\r\n");
+    let mut out =
+        String::from("\u{FEFF}Client;Téléphone;Quartier;Contrat;Animaux;Facturé (XAF);Payé (XAF);Reste dû (XAF)\r\n");
     for row in report.clients {
         let animals_joined = row.animals.join(", ");
         let fields = [

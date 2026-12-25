@@ -15,9 +15,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
         .with_config(|config, _env| {
-            config
-                .mail
-                .add_mailer("mailjet", MailerConfig::custom("mailjet"));
+            config.mail.add_mailer("mailjet", MailerConfig::custom("mailjet"));
         })
         .with_services(|app| {
             app.mail().extend("mailjet", async |app, _mailer| {
@@ -33,10 +31,7 @@ pub fn configure() -> ApplicationBuilder {
                     .filter(|s| !s.trim().is_empty())
                     .ok_or_else(|| laravel::Error::msg("MAILJET_SECRET_KEY is not configured"))?;
 
-                Ok(MailjetTransport {
-                    api_key,
-                    secret_key,
-                })
+                Ok(MailjetTransport { api_key, secret_key })
             });
         })
         .with_auth(|auth, _| {

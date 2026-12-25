@@ -75,10 +75,7 @@ pub async fn index(
     for r in rows {
         let next_due: Date = r.try_get("next_due")?;
         let given_on: Date = r.try_get("given_on")?;
-        let days_diff = today
-            .until(next_due)
-            .map(|span| span.get_days())
-            .unwrap_or(0);
+        let days_diff = today.until(next_due).map(|span| span.get_days()).unwrap_or(0);
 
         let animal_name: String = r.try_get("animal_name")?;
         let client_name: String = r.try_get("client_full_name")?;
@@ -117,14 +114,43 @@ pub async fn index(
             || item["client_full_name"]
                 .as_str()
                 .is_some_and(|s| s.to_lowercase().contains(&q))
-            || item["vaccine"]
-                .as_str()
-                .is_some_and(|s| s.to_lowercase().contains(&q));
+            || item["vaccine"].as_str().is_some_and(|s| s.to_lowercase().contains(&q));
 
         if matches_filter && matches_search {
             reminders.push(item);
         }
     }
+
+    let recorded_vaccinations = db::query!(
+        "SELECT v.id, v.vaccine, v.given_on, v.next_due, v.notes, v.animal_id,
+                a.name AS animal_name, a.species AS animal_species, a.client_id,
+                c.full_name AS client_full_name, c.phone AS client_phone
+         FROM vaccinations v
+         JOIN animals a ON a.id = v.animal_id
+         JOIN clients c ON c.id = a.client_id
+         ORDER BY v.given_on DESC, v.created_at DESC"
+    )
+    .select()
+    .await?
+    .into_iter()
+    .map(|r| -> laravel::Result<serde_json::Value> {
+        let given_on: Date = r.try_get("given_on")?;
+        let next_due: Option<Date> = r.try_get("next_due")?;
+        Ok(json!({
+            "id": r.try_get::<Uuid>("id")?,
+            "vaccine": r.try_get::<String>("vaccine")?,
+            "given_on": given_on.to_string(),
+            "next_due": next_due.map(|d| d.to_string()),
+            "notes": r.try_get::<Option<String>>("notes")?,
+            "animal_id": r.try_get::<Uuid>("animal_id")?,
+            "animal_name": r.try_get::<String>("animal_name")?,
+            "animal_species": r.try_get::<String>("animal_species")?,
+            "client_id": r.try_get::<Uuid>("client_id")?,
+            "client_full_name": r.try_get::<String>("client_full_name")?,
+            "client_phone": r.try_get::<String>("client_phone")?,
+        }))
+    })
+    .collect::<laravel::Result<Vec<_>>>()?;
 
     let animals = db::query!(
         "SELECT a.id, a.name, a.species, c.full_name AS client_full_name
@@ -150,6 +176,7 @@ pub async fn index(
         props! {
             reminders => reminders,
             allReminders => all_reminders,
+            recordedVaccinations => recorded_vaccinations,
             filter => filter,
             q => query.q,
             commonVaccines => COMMON_VACCINES,
@@ -169,21 +196,11 @@ pub async fn store(
 
     let aid = form.animal_id;
     let vaccine = form.vaccine.trim().to_owned();
-    let given_on: Date = match form
-        .given_on
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
+    let given_on: Date = match form.given_on.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(d) => d.parse().map_err(|_| laravel::abort(422))?,
         None => laravel::now().in_tz("Africa/Libreville")?.date(),
     };
-    let next_due: Option<Date> = match form
-        .next_due
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
+    let next_due: Option<Date> = match form.next_due.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(d) => Some(d.parse().map_err(|_| laravel::abort(422))?),
         None => None,
     };

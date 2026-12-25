@@ -155,9 +155,12 @@ export default function AnimalsIndex({ animals, clients, filters }: AnimalsIndex
 
 function NewAnimalDialog({ clients }: { clients: PickerClient[] }) {
     const { t } = useI18n();
-    const [open, setOpen] = useState(false);
+    const preselectedClient =
+        typeof window !== 'undefined' ? (new URLSearchParams(window.location.search).get('client') ?? '') : '';
+    const hasPreselected = Boolean(preselectedClient && clients.some((c) => c.id === preselectedClient));
+    const [open, setOpen] = useState(hasPreselected);
     const [saving, setSaving] = useState(false);
-    const [clientId, setClientId] = useState('');
+    const [clientId, setClientId] = useState(hasPreselected ? preselectedClient : '');
     const [form, setForm] = useState({
         name: '',
         species: '',
