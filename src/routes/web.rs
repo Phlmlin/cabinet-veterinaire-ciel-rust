@@ -176,6 +176,7 @@ pub fn routes(route: &mut Router) {
                 route.patch("/equipe/{member}/role", team::update_role);
                 route.patch("/equipe/{member}/status", team::update_status);
                 route.put("/equipe/{member}/password", team::update_password);
+                route.delete("/equipe/clients/{account}", team::destroy_client_account);
                 route.get("/journal", audit::index);
                 route.get("/parametres", settings::show);
                 route.patch("/parametres", settings::update);

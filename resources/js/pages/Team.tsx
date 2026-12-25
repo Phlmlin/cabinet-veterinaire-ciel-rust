@@ -1,11 +1,22 @@
 import { useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
 import { toast } from 'sonner';
-import { Building2, KeyRound, Plus, Shield, UserCheck, UserX } from 'lucide-react';
+import { Building2, KeyRound, Plus, Shield, Trash2, UserCheck, UserX } from 'lucide-react';
 import { AppShell } from '@/components/app/AppShell';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormDrawer } from '@/components/app/FormDrawer';
 import { Input } from '@/components/ui/input';
@@ -25,12 +36,23 @@ interface TeamMember {
     representation_ids: string[];
 }
 
+interface ClientAccount {
+    id: string;
+    full_name: string;
+    email: string;
+    phone: string | null;
+    email_verified: boolean;
+    is_active: boolean;
+    linked_clients_count: number;
+}
+
 interface TeamProps {
     members: TeamMember[];
     locations: Representation[];
+    clientAccounts?: ClientAccount[];
 }
 
-export default function Team({ members, locations }: TeamProps) {
+export default function Team({ members, locations, clientAccounts = [] }: TeamProps) {
     const { t } = useI18n();
     const { props } = usePage<SharedPageProps>();
     const currentUserId = props.auth?.user?.id;
@@ -192,8 +214,125 @@ export default function Team({ members, locations }: TeamProps) {
                         </Table>
                     </CardContent>
                 </Card>
+                <Card>
+                    <CardHeader className="pb-3">
+                        <CardTitle className="text-base">
+                            {t('Comptes clients inscrits', 'Registered client accounts')} ({clientAccounts.length})
+                        </CardTitle>
+                        <CardDescription>
+                            {t(
+                                'Supprimer une fiche client dans Clients conserve le compte de connexion ici. Vous pouvez supprimer un compte inutilisé ou le convertir directement via « Nouveau membre » avec son e-mail.',
+                                'Deleting a client record in Clients keeps their login account here. You can delete an unused account or convert it via “New member” using its email.',
+                            )}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-0">
+                        {clientAccounts.length === 0 ? (
+                            <p className="px-6 pb-6 text-sm text-muted-foreground">
+                                {t('Aucun compte client inscrit.', 'No registered client account.')}
+                            </p>
+                        ) : (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>{t('Compte', 'Account')}</TableHead>
+                                        <TableHead>{t('Contact', 'Contact')}</TableHead>
+                                        <TableHead>{t('Dossiers', 'Records')}</TableHead>
+                                        <TableHead>{t('Vérification', 'Verification')}</TableHead>
+                                        <TableHead className="text-right">{t('Actions', 'Actions')}</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {clientAccounts.map((acc) => (
+                                        <TableRow key={acc.id}>
+                                            <TableCell className="font-medium">{acc.full_name}</TableCell>
+                                            <TableCell className="text-xs text-muted-foreground">
+                                                <p>{acc.email}</p>
+                                                {acc.phone && <p>{acc.phone}</p>}
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge variant={acc.linked_clients_count > 0 ? 'secondary' : 'outline'}>
+                                                    {acc.linked_clients_count > 0
+                                                        ? t(
+                                                              `${acc.linked_clients_count} dossier(s)`,
+                                                              `${acc.linked_clients_count} record(s)`,
+                                                          )
+                                                        : t('Aucun dossier', 'No record')}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge variant={acc.email_verified ? 'default' : 'secondary'}>
+                                                    {acc.email_verified
+                                                        ? t('Vérifié', 'Verified')
+                                                        : t('En attente OTP', 'Pending OTP')}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <DeleteClientAccountButton account={acc} />
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        )}
+                    </CardContent>
+                </Card>
             </div>
         </AppShell>
+    );
+}
+
+function DeleteClientAccountButton({ account }: { account: ClientAccount }) {
+    const { t } = useI18n();
+    const [deleting, setDeleting] = useState(false);
+
+    function handleDelete() {
+        setDeleting(true);
+        router.delete(`/equipe/clients/${account.id}`, {
+            preserveScroll: true,
+            onSuccess: () => toast.success(t('Compte client supprimé.', 'Client account deleted.')),
+            onError: (errors) =>
+                toast.error(Object.values(errors)[0] ?? t('Suppression impossible.', 'Delete failed.')),
+            onFinish: () => setDeleting(false),
+        });
+    }
+
+    return (
+        <AlertDialog>
+            <AlertDialogTrigger asChild>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-destructive hover:text-destructive"
+                    title={t('Supprimer le compte client', 'Delete client account')}
+                >
+                    <Trash2 className="size-3.5" />
+                </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>
+                        {t('Supprimer ce compte client ?', 'Delete this client account?')}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                        {t(
+                            `Le compte de connexion de ${account.full_name} (${account.email}) sera définitivement supprimé et cet e-mail pourra être réutilisé.`,
+                            `The login account for ${account.full_name} (${account.email}) will be permanently deleted and this email can be reused.`,
+                        )}
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>{t('Annuler', 'Cancel')}</AlertDialogCancel>
+                    <AlertDialogAction
+                        onClick={handleDelete}
+                        disabled={deleting}
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    >
+                        {deleting ? t('Suppression…', 'Deleting…') : t('Supprimer', 'Delete')}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     );
 }
 
@@ -272,8 +411,8 @@ function NewMemberDialog({ locations }: { locations: Representation[] }) {
             }
             title={t('Ajouter un membre d’équipe', 'Add staff member')}
             description={t(
-                'Crée un compte administrateur ou secrétaire avec mot de passe initial.',
-                'Create an administrator or secretary account.',
+                'Crée un compte administrateur ou secrétaire (ou convertit un compte client existant portant le même e-mail).',
+                'Create an administrator or secretary account (or convert an existing client account with the same email).',
             )}
             sectionTitle={t('Identité et accès', 'Identity and access')}
             sectionIcon={<Shield className="size-4" />}

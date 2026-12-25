@@ -32,7 +32,7 @@ pub struct CreateStaffMember {
     #[validate(required, min_length(2), max_length(120))]
     pub full_name: String,
     #[transform(lowercase)]
-    #[validate(required, email, max_length(160), unique(User::email))]
+    #[validate(required, email, max_length(160))]
     pub email: String,
     #[validate(max_length(40), GabonPhone)]
     pub phone: Option<String>,
@@ -106,7 +106,42 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         })
         .collect();
 
-    Ok(inertia::render("Team", props! { members, locations }))
+    let client_accounts = db::query!(
+        "SELECT u.id,
+                COALESCE(NULLIF(p.full_name, ''), u.name) AS full_name,
+                u.email,
+                p.phone,
+                (u.email_verified_at IS NOT NULL) AS email_verified,
+                COALESCE(p.is_active, true) AS is_active,
+                (SELECT count(*)::bigint FROM public.clients c WHERE c.profile_id = u.id) AS linked_clients_count
+         FROM public.users u
+         LEFT JOIN public.profiles p ON p.id = u.id
+         WHERE NOT EXISTS (
+             SELECT 1 FROM public.user_roles r
+             WHERE r.user_id = u.id AND r.role IN ('admin', 'secretaire')
+         )
+         ORDER BY u.created_at DESC"
+    )
+    .select()
+    .await?
+    .into_iter()
+    .map(|row| -> laravel::Result<serde_json::Value> {
+        Ok(json!({
+            "id": row.try_get::<Uuid>("id")?,
+            "full_name": row.try_get::<String>("full_name")?,
+            "email": row.try_get::<String>("email")?,
+            "phone": row.try_get::<Option<String>>("phone")?,
+            "email_verified": row.try_get::<bool>("email_verified")?,
+            "is_active": row.try_get::<bool>("is_active")?,
+            "linked_clients_count": row.try_get::<i64>("linked_clients_count")?,
+        }))
+    })
+    .collect::<laravel::Result<Vec<_>>>()?;
+
+    Ok(inertia::render(
+        "Team",
+        props! { members, locations, clientAccounts => client_accounts },
+    ))
 }
 
 pub async fn store(
@@ -142,6 +177,88 @@ pub async fn store(
     }
     if !selected_locations.is_empty() && selected_locations.iter().any(|id| !known.iter().any(|l| l.id == *id)) {
         invalid!(representation_ids => "Cabinet invalide.");
+    }
+
+    if let Some(existing) = User::first_where(User::email.eq(&email)).await? {
+        let existing_roles = existing.clinic_roles().await?;
+        if existing_roles
+            .iter()
+            .any(|r| matches!(r, AppRole::Admin | AppRole::Secretaire))
+        {
+            invalid!(email => "Un membre d’équipe utilise déjà cette adresse e-mail.");
+        }
+
+        let existing_id = existing.id;
+        let single_branch_id =
+            if form.role == StaffRole::Secretaire && selected_locations.is_empty() && known.len() == 1 {
+                Some(known[0].id)
+            } else {
+                None
+            };
+
+        db::transaction(async |tx| {
+            db::query!(tx, "SELECT set_config('app.user_id', {actor_id}, true)")
+                .select_one()
+                .await?;
+            db::query!(
+                tx,
+                "UPDATE public.users
+                 SET name = {full_name},
+                     email_verified_at = COALESCE(email_verified_at, now()),
+                     password = {hash},
+                     updated_at = now()
+                 WHERE id = {existing_id}"
+            )
+            .update()
+            .await?;
+            db::query!(tx, "SELECT public.ensure_clinic_profile_for({existing_id})")
+                .select_one()
+                .await?;
+            db::query!(
+                tx,
+                "UPDATE public.profiles
+                 SET full_name = {full_name}, phone = {phone}, is_active = true
+                 WHERE id = {existing_id}"
+            )
+            .update()
+            .await?;
+            db::query!(tx, "DELETE FROM public.user_roles WHERE user_id = {existing_id}")
+                .delete()
+                .await?;
+            db::query!(
+                tx,
+                "INSERT INTO public.user_roles (user_id, role) VALUES ({existing_id}, {role_str}::public.app_role)"
+            )
+            .insert()
+            .await?;
+            db::query!(tx, "DELETE FROM public.sessions WHERE user_id = {existing_id}")
+                .delete()
+                .await?;
+            db::query!(
+                tx,
+                "DELETE FROM public.representation_staff WHERE user_id = {existing_id}"
+            )
+            .delete()
+            .await?;
+            let branches: Vec<Uuid> = if !selected_locations.is_empty() {
+                selected_locations
+            } else {
+                single_branch_id.into_iter().collect()
+            };
+            for rid in branches {
+                db::query!(
+                    tx,
+                    "INSERT INTO public.representation_staff (user_id, representation_id)
+                     VALUES ({existing_id}, {rid}) ON CONFLICT DO NOTHING"
+                )
+                .insert()
+                .await?;
+            }
+            Ok(())
+        })
+        .await?;
+
+        return Ok(Redirect::back().with("status", "Compte client converti en membre d’équipe."));
     }
 
     db::transaction(async |tx| {
@@ -277,4 +394,47 @@ pub async fn update_password(
     .await?;
 
     Ok(Redirect::back().with("status", "Mot de passe défini."))
+}
+
+pub async fn destroy_client_account(
+    Authenticated(actor): Authenticated<User>,
+    Params(account_id): Params<Uuid>,
+) -> laravel::Result<Redirect> {
+    actor.authorize(UserPolicy::manage_team, ()).await?;
+
+    let target = User::find_or_fail(account_id).await?;
+    let roles = target.clinic_roles().await?;
+    if roles.iter().any(|r| matches!(r, AppRole::Admin | AppRole::Secretaire)) {
+        invalid!(account => "Impossible de supprimer un compte d’équipe ici.");
+    }
+
+    let actor_id = actor.id.to_string();
+    let target_email = target.email.clone();
+    let target_name = target.name.clone();
+    let details = json!({
+        "email": target_email,
+        "name": target_name,
+    });
+
+    db::transaction(async |tx| {
+        db::query!(tx, "SELECT set_config('app.user_id', {actor_id}, true)")
+            .select_one()
+            .await?;
+        db::query!(tx, "DELETE FROM public.sessions WHERE user_id = {account_id}")
+            .delete()
+            .await?;
+        db::query!(tx, "DELETE FROM public.users WHERE id = {account_id}")
+            .delete()
+            .await?;
+        db::query!(
+            tx,
+            "SELECT public.write_audit('client_account_deleted', 'users', {account_id}, {details}::jsonb)"
+        )
+        .select_one()
+        .await?;
+        Ok(())
+    })
+    .await?;
+
+    Ok(Redirect::back().with("status", "Compte client supprimé."))
 }

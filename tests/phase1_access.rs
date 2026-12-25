@@ -237,6 +237,54 @@ async fn admin_team_management_enforces_last_admin_guard_and_staff_lifecycle(app
         .await?;
     assert_eq!(session_count, Some(0));
 
+    // Reusing an existing staff email is rejected.
+    app.post("/equipe")
+        .acting_as(&admin)
+        .json(json!({
+            "full_name": "Doublon Staff",
+            "email": "sylvie@example.test",
+            "password": "staff-password-1",
+            "role": "secretaire"
+        }))
+        .await
+        .assert_invalid(&["email"]);
+
+    // Existing client account can be converted into a secretary via POST /equipe.
+    let existing_client = User::factory().clinic_client().create().await?;
+    app.post("/equipe")
+        .acting_as(&admin)
+        .json(json!({
+            "full_name": "Client Promu",
+            "email": existing_client.email,
+            "phone": "+241 077000099",
+            "password": "promoted-password-1",
+            "role": "secretaire"
+        }))
+        .await
+        .assert_redirect();
+    assert_eq!(existing_client.clinic_roles().await?, vec![AppRole::Secretaire]);
+
+    app.post("/auth/sign-in")
+        .json(json!({
+            "email": existing_client.email,
+            "password": "promoted-password-1"
+        }))
+        .await
+        .assert_redirect_to("/tableau-de-bord");
+
+    // Admin can delete an unused client account so its email can be reused, but cannot delete staff via this route.
+    app.delete(format!("/equipe/clients/{}", sylvie.id))
+        .acting_as(&admin)
+        .await
+        .assert_invalid(&["account"]);
+
+    let disposable_client = User::factory().clinic_client().create().await?;
+    app.delete(format!("/equipe/clients/{}", disposable_client.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    assert!(User::find(disposable_client.id).await?.is_none());
+
     Ok(())
 }
 
