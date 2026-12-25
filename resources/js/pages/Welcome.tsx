@@ -24,7 +24,6 @@ export default function Welcome() {
     const { t, lang } = useI18n();
     const clinic = useClinic();
     const locations = useClinicLocations();
-    const branchSummary = locations.map((l) => `${l.city} · ${l.address}`).join(' | ');
 
     const heroCards = [
         {
@@ -73,12 +72,7 @@ export default function Welcome() {
                 <div className="mx-auto max-w-6xl px-4 pt-28 pb-12 sm:px-6 sm:pt-32 sm:pb-16">
                     <div className="grid items-center gap-10 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12">
                         <div className="min-w-0">
-                            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-medium text-white/90">
-                                <span className="size-1.5 rounded-full bg-sky-300" />
-                                {branchSummary}
-                            </div>
-
-                            <h1 className="mt-5 max-w-[14ch] text-[length:var(--hero-title)] leading-[1.05] font-bold tracking-tight text-white">
+                            <h1 className="max-w-[14ch] text-[length:var(--hero-title)] leading-[1.05] font-bold tracking-tight text-white">
                                 {t('Des soins vétérinaires proches de vous', 'Veterinary care close to you')}
                             </h1>
 
