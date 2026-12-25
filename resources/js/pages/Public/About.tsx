@@ -1,13 +1,16 @@
 import { Head } from '@inertiajs/react';
-import { ClipboardCheck, HeartHandshake, ShieldCheck, Stethoscope } from 'lucide-react';
+import { ClipboardCheck, HeartHandshake, MapPin, Phone, ShieldCheck, Stethoscope } from 'lucide-react';
 import { SiteLayout } from '@/components/site/SiteLayout';
 import { useI18n } from '@/lib/i18n';
-import { useClinic } from '@/lib/clinic';
+import { useClinic, useClinicLocations } from '@/lib/clinic';
+import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function AboutPage() {
     const { t } = useI18n();
     const clinic = useClinic();
+    const locations = useClinicLocations();
+    const citySummary = locations.map((l) => `${l.city} (${l.province})`).join(' & ');
 
     const values = [
         {
@@ -38,7 +41,7 @@ export default function AboutPage() {
 
     return (
         <SiteLayout>
-            <Head title="À propos — Cabinet Vétérinaire CIEL, Owendo" />
+            <Head title={`${t('À propos', 'About')} — ${clinic.clinic_name}`} />
             <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
                 <div className="mb-8 border-b border-border pb-6">
                     <p className="text-xs font-semibold uppercase tracking-wider text-primary">
@@ -60,8 +63,8 @@ export default function AboutPage() {
                     <CardContent className="space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
                         <p>
                             {t(
-                                `Installé à ${clinic.clinic_address}${clinic.clinic_landmark ? ` (${clinic.clinic_landmark})` : ''} (${clinic.clinic_city}), le ${clinic.clinic_name} accompagne les familles de l'Estuaire. Les consultations sont assurées par le ${clinic.clinic_vet} : toilettage, suivi sanitaire, hospitalisation, chirurgie générale et vente d'accessoires.`,
-                                `Located at ${clinic.clinic_address}${clinic.clinic_landmark ? ` (${clinic.clinic_landmark})` : ''} (${clinic.clinic_city}), ${clinic.clinic_name} supports families across the Estuaire province. Consultations are led by ${clinic.clinic_vet}: grooming, health follow-up, hospitalisation, general surgery and accessory sales.`,
+                                `Implanté à ${citySummary}, le ${clinic.clinic_name} accompagne les familles au Gabon. Les consultations sont assurées par l'équipe du ${clinic.clinic_vet} : toilettage, suivi sanitaire, hospitalisation, chirurgie générale et vente d'accessoires.`,
+                                `Located in ${citySummary}, ${clinic.clinic_name} supports families across Gabon. Consultations are led by ${clinic.clinic_vet}'s team: grooming, health follow-up, hospitalisation, general surgery and accessory sales.`,
                             )}
                         </p>
                         <p>
@@ -78,6 +81,37 @@ export default function AboutPage() {
                         </p>
                     </CardContent>
                 </Card>
+
+                <h2 className="section-title mt-10">{t('Nos cabinets', 'Our branches')}</h2>
+                <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                    {locations.map((loc) => (
+                        <Card key={loc.id}>
+                            <CardHeader className="pb-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <CardTitle className="flex items-center gap-2 text-base">
+                                        <MapPin className="size-4 shrink-0 text-primary" />
+                                        {loc.name}
+                                    </CardTitle>
+                                    <Badge variant="outline">
+                                        {loc.city} · {loc.province}
+                                    </Badge>
+                                </div>
+                            </CardHeader>
+                            <CardContent className="space-y-1.5 text-sm text-muted-foreground">
+                                <p>{loc.address}</p>
+                                <p className="font-mono text-xs tabular-nums">
+                                    <a
+                                        href={`tel:${loc.phone.replace(/\s+/g, '')}`}
+                                        className="inline-flex items-center gap-1.5 text-primary hover:underline"
+                                    >
+                                        <Phone className="size-3.5" />
+                                        {loc.phone}
+                                    </a>
+                                </p>
+                            </CardContent>
+                        </Card>
+                    ))}
+                </div>
 
                 <h2 className="section-title mt-10">{t('Nos valeurs', 'Our values')}</h2>
                 <div className="mt-5 grid gap-5 sm:grid-cols-3">

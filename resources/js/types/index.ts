@@ -51,6 +51,7 @@ export type SharedPageProps = {
     name: string;
     status?: string | null;
     auth: SharedAuth;
+    clinicLocations?: Representation[];
     bookingLocations: Representation[];
     clinic: ClinicInfo;
     unseen?: {

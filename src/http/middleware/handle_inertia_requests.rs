@@ -79,18 +79,16 @@ impl inertia::Middleware for HandleInertiaRequests {
         };
 
         let clinic = public_clinic_info().await?;
-        let locations = Representation::query()
-            .filter(Representation::booking_open.eq(true))
-            .order_by(Representation::name)
-            .get()
-            .await?;
+        let clinic_locations = Representation::query().order_by(Representation::name).get().await?;
+        let booking_locations: Vec<_> = clinic_locations.iter().filter(|l| l.booking_open).cloned().collect();
 
         Ok(props! {
             name => laravel::config().app.name.clone(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
             auth => auth,
             clinic => clinic,
-            bookingLocations => locations,
+            clinicLocations => clinic_locations,
+            bookingLocations => booking_locations,
             unseen => unseen,
         })
     }

@@ -3,11 +3,12 @@ import { Clock, MapPin, Phone, Siren } from 'lucide-react';
 import { SiteLayout } from '@/components/site/SiteLayout';
 import { AppointmentForm } from '@/components/site/AppointmentForm';
 import { useI18n } from '@/lib/i18n';
-import { CLINIC_HOURS, useClinic } from '@/lib/clinic';
+import { CLINIC_HOURS, useClinic, useClinicLocations } from '@/lib/clinic';
 
 export default function BookingPage() {
     const { t, lang } = useI18n();
     const clinic = useClinic();
+    const locations = useClinicLocations();
     const { url } = usePage();
     const searchStr = url.split('?')[1] ?? '';
     const params = new URLSearchParams(searchStr);
@@ -16,7 +17,7 @@ export default function BookingPage() {
 
     return (
         <SiteLayout>
-            <Head title="Prendre rendez-vous — Cabinet Vétérinaire CIEL Owendo" />
+            <Head title={`${t('Prendre rendez-vous', 'Book an appointment')} — ${clinic.clinic_name}`} />
             <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
                 <div className="mb-8 flex flex-col gap-4 border-b border-border pb-6 lg:flex-row lg:items-end lg:justify-between">
                     <div>
@@ -32,10 +33,15 @@ export default function BookingPage() {
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2.5 text-xs">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-muted-foreground shadow-soft">
-                            <MapPin className="size-3.5 text-primary" />
-                            Owendo · {clinic.clinic_address}
-                        </span>
+                        {locations.map((loc) => (
+                            <span
+                                key={loc.id}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-muted-foreground shadow-soft"
+                            >
+                                <MapPin className="size-3.5 text-primary" />
+                                {loc.city} · {loc.address}
+                            </span>
+                        ))}
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 font-mono text-muted-foreground tabular-nums shadow-soft">
                             <Clock className="size-3.5 text-primary" />
                             {CLINIC_HOURS.map((h) => (lang === 'fr' ? h.fr : h.en)).join(' · ')}

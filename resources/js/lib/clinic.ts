@@ -1,9 +1,9 @@
 import { usePage } from '@inertiajs/react';
-import type { ClinicInfo, SharedPageProps } from '@/types';
+import type { ClinicInfo, Representation, SharedPageProps } from '@/types';
 
 export const CLINIC_DEFAULTS: ClinicInfo = {
     clinic_name: 'Cabinet Vétérinaire CIEL',
-    clinic_address: 'Owendo deriere la pediatrie Le Centre des Métiers Jean Violas',
+    clinic_address: 'Derrière la pédiatrie, Avant le Centre des Métiers Jean Violas',
     clinic_landmark: '',
     clinic_city: 'Owendo, Gabon',
     clinic_phone: '+241 077172909',
@@ -39,4 +39,24 @@ export function useClinic(): ClinicInfo {
         }
     }
     return clinic;
+}
+
+export function useClinicLocations(): Representation[] {
+    const page = usePage<SharedPageProps>();
+    const clinic = useClinic();
+    const shared = page.props?.clinicLocations ?? page.props?.bookingLocations ?? [];
+    if (shared.length > 0) {
+        return shared;
+    }
+    return [
+        {
+            id: 'default',
+            name: clinic.clinic_name,
+            city: clinic.clinic_city.split(',')[0]?.trim() || 'Owendo',
+            province: 'Estuaire',
+            address: [clinic.clinic_address, clinic.clinic_landmark].filter(Boolean).join(' — '),
+            phone: clinic.clinic_phone,
+            booking_open: true,
+        },
+    ];
 }

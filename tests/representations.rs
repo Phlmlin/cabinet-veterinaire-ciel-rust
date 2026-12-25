@@ -121,5 +121,15 @@ async fn port_gentil_bookings_and_staff_access_are_separate_from_owendo(app: App
         .await
         .assert_redirect_to("/vaccins");
 
+    // Les pages publiques À propos et Contact reçoivent tous les cabinets configurés.
+    app.get("/a-propos")
+        .await
+        .assert_inertia()
+        .has_count("clinicLocations", 2);
+    app.get("/contact")
+        .await
+        .assert_inertia()
+        .has_count("clinicLocations", 2);
+
     Ok(())
 }

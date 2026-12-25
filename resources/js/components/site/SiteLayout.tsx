@@ -3,7 +3,7 @@ import { Menu, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { BrandLogo } from '@/components/brand/BrandLogo';
-import { useClinic, CLINIC_HOURS } from '@/lib/clinic';
+import { useClinic, useClinicLocations, CLINIC_HOURS } from '@/lib/clinic';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { SharedPageProps } from '@/types';
@@ -43,6 +43,8 @@ function LangSwitch({ landing = false }: { landing?: boolean }) {
 export function SiteLayout({ children, landing = false }: { children: ReactNode; landing?: boolean }) {
     const { t, lang } = useI18n();
     const clinic = useClinic();
+    const locations = useClinicLocations();
+    const headerSubtitle = locations.length > 1 ? locations.map((l) => l.city).join(' · ') : clinic.clinic_city;
     const { url, props } = usePage<SharedPageProps>();
     const [open, setOpen] = useState(false);
 
@@ -75,9 +77,7 @@ export function SiteLayout({ children, landing = false }: { children: ReactNode;
                             <span className="site-brand-title block text-sm font-semibold text-foreground sm:text-base">
                                 {clinic.clinic_name}
                             </span>
-                            <span className="site-brand-sub block text-xs text-muted-foreground">
-                                {clinic.clinic_city}
-                            </span>
+                            <span className="site-brand-sub block text-xs text-muted-foreground">{headerSubtitle}</span>
                         </span>
                     </Link>
 
@@ -157,11 +157,14 @@ export function SiteLayout({ children, landing = false }: { children: ReactNode;
                             <BrandLogo size={34} className="ring-1 ring-white/25" />
                             <p className="font-semibold text-foreground">{clinic.clinic_name}</p>
                         </div>
-                        <p className="mt-3 text-muted-foreground">{clinic.clinic_address}</p>
-                        {clinic.clinic_landmark ? (
-                            <p className="text-muted-foreground">{clinic.clinic_landmark}</p>
-                        ) : null}
-                        <p className="text-muted-foreground">{clinic.clinic_city}</p>
+                        <div className="mt-3 space-y-2 text-muted-foreground">
+                            {locations.map((loc) => (
+                                <p key={loc.id}>
+                                    <span className="font-medium text-foreground">{loc.city} :</span> {loc.address} (
+                                    {loc.phone})
+                                </p>
+                            ))}
+                        </div>
                         <p className="mt-2 font-mono text-xs text-muted-foreground tabular-nums">
                             {clinic.clinic_phone} · {clinic.clinic_phone2}
                         </p>

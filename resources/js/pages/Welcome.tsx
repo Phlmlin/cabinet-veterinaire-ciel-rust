@@ -17,12 +17,14 @@ import { SiteLayout } from '@/components/site/SiteLayout';
 import { AppointmentForm } from '@/components/site/AppointmentForm';
 import { ContractCards } from '@/components/site/ContractCards';
 import { useI18n } from '@/lib/i18n';
-import { CLINIC_HOURS, useClinic } from '@/lib/clinic';
+import { CLINIC_HOURS, useClinic, useClinicLocations } from '@/lib/clinic';
 import { Button } from '@/components/ui/button';
 
 export default function Welcome() {
     const { t, lang } = useI18n();
     const clinic = useClinic();
+    const locations = useClinicLocations();
+    const branchSummary = locations.map((l) => `${l.city} · ${l.address}`).join(' | ');
 
     const heroCards = [
         {
@@ -73,7 +75,7 @@ export default function Welcome() {
                         <div className="min-w-0">
                             <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-medium text-white/90">
                                 <span className="size-1.5 rounded-full bg-sky-300" />
-                                {clinic.clinic_city} · {clinic.clinic_address}
+                                {branchSummary}
                             </div>
 
                             <h1 className="mt-5 max-w-[14ch] text-[length:var(--hero-title)] leading-[1.05] font-bold tracking-tight text-white">
@@ -250,10 +252,14 @@ export default function Welcome() {
                             <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-white sm:text-3xl">
                                 {clinic.clinic_name}
                             </h2>
-                            <p className="mt-2 max-w-xl text-sm text-white/85">
-                                {clinic.clinic_address}
-                                {clinic.clinic_landmark ? ` — ${clinic.clinic_landmark}` : ''}, {clinic.clinic_city}.
-                            </p>
+                            <div className="mt-2 max-w-xl space-y-1 text-sm text-white/85">
+                                {locations.map((loc) => (
+                                    <p key={loc.id}>
+                                        <span className="font-semibold text-white">{loc.city} :</span> {loc.address} (
+                                        {loc.phone})
+                                    </p>
+                                ))}
+                            </div>
 
                             <div className="mt-6 flex flex-wrap gap-3">
                                 <Button

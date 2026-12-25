@@ -1,16 +1,18 @@
 import { Head } from '@inertiajs/react';
 import { SiteLayout } from '@/components/site/SiteLayout';
 import { useI18n } from '@/lib/i18n';
-import { useClinic } from '@/lib/clinic';
+import { useClinic, useClinicLocations } from '@/lib/clinic';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function LegalPage() {
     const { t } = useI18n();
     const clinic = useClinic();
+    const locations = useClinicLocations();
+    const addressesText = locations.map((l) => `${l.name} (${l.address}, ${l.city}, Tél. ${l.phone})`).join(' · ');
     const sections = [
         {
             title: t('Éditeur', 'Publisher'),
-            body: `${clinic.clinic_name} — ${clinic.clinic_address}${clinic.clinic_landmark ? `, ${clinic.clinic_landmark}` : ''}, ${clinic.clinic_city}. Tél. ${clinic.clinic_phone} / ${clinic.clinic_phone2}. ${t('Vétérinaire', 'Veterinarian')} : ${clinic.clinic_vet}.`,
+            body: `${clinic.clinic_name} — ${addressesText}. Tél. ${clinic.clinic_phone} / ${clinic.clinic_phone2}. ${t('Vétérinaire', 'Veterinarian')} : ${clinic.clinic_vet}.`,
         },
         {
             title: t('Données personnelles', 'Personal data'),

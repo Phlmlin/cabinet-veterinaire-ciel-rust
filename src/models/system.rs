@@ -7,7 +7,7 @@ pub const PUBLIC_CLINIC_DEFAULTS: [(&str, &str); 10] = [
     ("clinic_name", "Cabinet Vétérinaire CIEL"),
     (
         "clinic_address",
-        "Owendo deriere la pediatrie Le Centre des Métiers Jean Violas",
+        "Derrière la pédiatrie, Avant le Centre des Métiers Jean Violas",
     ),
     ("clinic_landmark", ""),
     ("clinic_city", "Owendo, Gabon"),
